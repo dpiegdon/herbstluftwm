@@ -24,7 +24,7 @@ public:
     //! a child process exited with the given status
     Signal_<std::pair<pid_t, int>> childExited;
 
-    void dropEnterNotifyEvents();
+    void dropEnterNotifyEvents(bool force);
 private:
     // members
     XConnection& X_;

@@ -281,7 +281,7 @@ void Monitor::applyLayout() {
 
     // remove all enternotify-events from the event queue that were
     // generated while arranging the clients on this monitor
-    monman->dropEnterNotifyEvents.emit();
+    monman->dropEnterNotifyEvents.emit(false);
 }
 
 Monitor* find_monitor_by_name(const char* name) {
@@ -498,7 +498,7 @@ int monitor_set_tag(Monitor* monitor, HSTag* tag) {
     old_tag->setVisible(false);
     // focus window just has been shown
     // discard enternotify-events
-    g_monitors->dropEnterNotifyEvents.emit();
+    g_monitors->dropEnterNotifyEvents.emit(false);
     monitor_update_focus_objects();
     Ewmh::get().updateCurrentDesktop();
     emit_tag_changed(tag, g_monitors->cur_monitor);
@@ -559,8 +559,13 @@ void monitor_focus_by_index(unsigned new_selection) {
         XWarpPointer(g_display, None, g_root, 0, 0, 0, 0, new_x, new_y);
         // discard all mouse events caused by this pointer movage from the
         // event queue, so the focus really stays in the last focused window on
-        // this monitor and doesn't jump to the window hovered by the mouse
-        g_monitors->dropEnterNotifyEvents.emit();
+        // this monitor and doesn't jump to the window hovered by the mouse.
+        // The drop must also happen if this monitor switch was triggered
+        // from within enternotify() (force = true): after the pointer warp,
+        // all queued EnterNotify events refer to outdated pointer positions
+        // and processing them would warp the pointer back and forth between
+        // the monitors in an endless loop.
+        g_monitors->dropEnterNotifyEvents.emit(true);
     }
     // update objects
     monitor_update_focus_objects();

@@ -110,8 +110,15 @@ public:
      * @brief this signal is emitted whenever the mouse cursor have
      * entered another window although the user has not moved the cursor
      * manually. In this case the respective events have to be ignored.
+     * The bool parameter says whether the events must be dropped even
+     * if we are currently processing an EnterNotify event: this is
+     * required after XWarpPointer(), because the pointer warp makes all
+     * EnterNotify events in the queue refer to outdated pointer
+     * positions; processing them would re-trigger monitor switches and
+     * thus pointer warps, resulting in an endless warp oscillation
+     * between monitors.
      */
-    Signal dropEnterNotifyEvents;
+    Signal_<bool> dropEnterNotifyEvents;
 
 private:
     std::function<int(Input, Output)> byFirstArg(MonitorCommand cmd);

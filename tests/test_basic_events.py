@@ -1,5 +1,7 @@
 import pytest
+import signal
 import test_stack
+import time
 import Xlib
 
 
@@ -144,6 +146,54 @@ def test_enternotify_do_not_drop_events(hlwm, mouse, client_count):
 
     # finally, all enter notify events must survive
     assert hlwm.get_attr('clients.focus.winid') == winid[client_count - 1]
+
+
+def test_no_warp_oscillation_between_monitors(hlwm, hlwm_process, mouse):
+    """when two stale EnterNotify events for windows on different monitors
+    are in the event queue, the pointer must not enter an endless warp
+    oscillation between the monitors: processing the first event switches
+    the monitor and warps the pointer, and the resulting artificial
+    EnterNotify events must not switch the monitor back again.
+    """
+    hlwm.call('set focus_follows_mouse on')
+    hlwm.call('add othertag')
+    hlwm.call('set_monitors 400x600+0+0 400x600+400+0')
+    # one client on each monitor
+    win_a, _ = hlwm.create_client()
+    hlwm.call('focus_monitor 1')
+    win_b, _ = hlwm.create_client()
+    # park the pointer inside win_b before leaving monitor 1, such that
+    # monitor 1's saved mouse position (= the destination of later pointer
+    # warps to monitor 1) is over win_b. Otherwise the warp would land on
+    # the root window, where no further EnterNotify processing happens.
+    mouse.move_into(win_b, 100, 100)
+    hlwm.call('focus_monitor 0')
+    mouse.move_into(win_a, 100, 100)
+    assert hlwm.get_attr('clients.focus.winid') == win_a
+    assert hlwm.get_attr('monitors.focus.index') == '0'
+
+    # create two stale EnterNotify events: move the pointer into the
+    # window on the other monitor and back, while hlwm is suspended and
+    # cannot process the events in between. So hlwm will process the
+    # EnterNotify for win_b while the pointer is back on win_a already.
+    hlwm_process.proc.send_signal(signal.SIGSTOP)
+    try:
+        mouse.move_into(win_b, 100, 100, wait=False)
+        mouse.move_into(win_a, 100, 100, wait=False)
+    finally:
+        hlwm_process.proc.send_signal(signal.SIGCONT)
+
+    # the focused monitor must converge: hlwm processes the EnterNotify
+    # for win_b, switches to monitor 1 and warps the pointer there. The
+    # pointer warp must drop the second stale event (for win_a), so no
+    # further monitor switch may happen afterwards.
+    samples = []
+    for _ in range(20):
+        samples.append(hlwm.get_attr('monitors.focus.index'))
+        time.sleep(0.05)
+    # allow the first samples to differ while hlwm processes the queue,
+    # but then the focused monitor must stay stable:
+    assert len(set(samples[5:])) == 1
 
 
 def test_no_map_of_visible_unmanaged_windows(hlwm, hc_idle, x11):

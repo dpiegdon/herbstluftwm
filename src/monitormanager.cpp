@@ -421,7 +421,7 @@ void MonitorManager::addMonitorCommand(CallOrComplete invoc)
         monitor->applyLayout();
         tag->setVisible(true);
         emit_tag_changed(tag, static_cast<int>(monitor->index()));
-        dropEnterNotifyEvents.emit();
+        dropEnterNotifyEvents.emit(false);
         return HERBST_EXIT_SUCCESS;
     });
 }

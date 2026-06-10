@@ -236,13 +236,20 @@ void XMainLoop::quit() {
     aboutToQuit_ = true;
 }
 
-void XMainLoop::dropEnterNotifyEvents()
+void XMainLoop::dropEnterNotifyEvents(bool force)
 {
-    if (duringEnterNotify_) {
-        // during a enternotify(), no artificial enter notify events
+    if (duringEnterNotify_ && !force) {
+        // during a enternotify(), usually no artificial enter notify events
         // can be created. Moreover, on quick mouse movements, an enter notify
         // might be followed by further enter notify events, which
         // must not be dropped.
+        //
+        // However, if enternotify() triggers a monitor switch, then
+        // XWarpPointer() *does* create artificial enter notify events.
+        // These must be dropped (force = true), because otherwise they
+        // are processed with the pointer already warped away, which
+        // triggers another monitor switch and warp, resulting in an
+        // endless warp oscillation between the monitors.
         return;
     }
     XEvent ev;
