@@ -29,6 +29,7 @@ public:
 
     static XConnection* s_xconnection;
 private:
+    int textwidthChunk(const char* text, size_t len) const;
     // loaders for different fonts. They load the font into the
     // pointers above, and return a boolean indicating success.
     // on error, they may still throw an exception

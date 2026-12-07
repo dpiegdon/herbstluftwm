@@ -209,22 +209,34 @@ void X11WidgetRender::drawText(Pixmap& pix, GC& gc, const FontData& fontData, co
     if (textwidth <= width) {
         final_c_str = text.c_str();
     } else {
-        // shorten title:
-        with_ellipsis = text + settings_.ellipsis();
-        // temporarily, textLen is the length of the text surviving from the
-        // original window title
-        while (textLen > 0 && textwidth > width) {
-            textLen--;
-            // remove the (multibyte-)character that ends at with_ellipsis[textLen]
-            size_t character_width = 1;
-            while (textLen > 0 && utf8_is_continuation_byte(with_ellipsis[textLen])) {
-                textLen--;
-                character_width++;
+        // shorten title: find the longest prefix of the text (ending at a
+        // character boundary) such that the prefix plus the ellipsis fits.
+        // Use binary search, because measuring the text is expensive.
+        const string ellipsis = settings_.ellipsis();
+        vector<size_t> boundaries; // possible prefix lengths
+        for (size_t i = 0; i < text.size(); i++) {
+            if (!utf8_is_continuation_byte(text[i])) {
+                boundaries.push_back(i);
             }
-            // now, textLen points to the first byte of the (multibyte-)character
-            with_ellipsis.erase(textLen, character_width);
-            textwidth = fontData.textwidth(with_ellipsis, with_ellipsis.size());
         }
+        // boundaries[0] is always 0 (the empty prefix), and the full text
+        // is known not to fit
+        if (boundaries.empty() || boundaries[0] != 0) {
+            boundaries.insert(boundaries.begin(), 0);
+        }
+        size_t lo = 0; // index of a prefix that fits (or the empty prefix)
+        size_t hi = boundaries.size(); // index of a prefix that does not fit
+        while (hi - lo > 1) {
+            size_t mid = lo + (hi - lo) / 2;
+            with_ellipsis = text.substr(0, boundaries[mid]) + ellipsis;
+            if (fontData.textwidth(with_ellipsis, with_ellipsis.size()) <= width) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        with_ellipsis = text.substr(0, boundaries[lo]) + ellipsis;
+        textwidth = fontData.textwidth(with_ellipsis, with_ellipsis.size());
         // make textLen refer to the actual string and shorten further if it
         // is still too wide:
         textLen = with_ellipsis.size();

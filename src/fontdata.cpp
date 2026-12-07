@@ -1,15 +1,22 @@
 #include "fontdata.h"
 
 #include <X11/Xft/Xft.h>
+#include <algorithm>
+#include <climits>
 #include <sstream>
 
 #include "globals.h"
+#include "utils.h"
 #include "xconnection.h"
 
 using std::string;
 using std::stringstream;
 
 XConnection* FontData::s_xconnection = nullptr;
+
+//! the number of bytes textwidth() measures at once, small enough that the
+//! width fits into the 16 bit fields of XGlyphInfo and XRectangle
+static const size_t textwidthChunkSize = 256;
 
 FontData::~FontData() {
     if (xftFont_ && s_xconnection) {
@@ -126,22 +133,49 @@ int FontData::textwidth(const string& text, size_t len) const
     if (!s_xconnection) {
         return 0;
     }
+    len = std::min(len, text.size());
+    if (xftFont_ || xFontSet_) {
+        // Xft and Xutf8TextExtents report the width in a 16 bit field, which
+        // wraps for long texts. So measure the text in chunks, cut at
+        // character boundaries, and add up the widths.
+        long long total = 0;
+        size_t begin = 0;
+        while (begin < len) {
+            size_t end = std::min(len, begin + textwidthChunkSize);
+            while (end < len && end > begin && utf8_is_continuation_byte(text[end])) {
+                end--;
+            }
+            if (end == begin) {
+                // no character boundary within the chunk
+                end = std::min(len, begin + textwidthChunkSize);
+            }
+            total += textwidthChunk(text.data() + begin, end - begin);
+            begin = end;
+        }
+        return static_cast<int>(std::max<long long>(INT_MIN, std::min<long long>(INT_MAX, total)));
+    }
+    if (xFontStruct_) {
+        return XTextWidth(xFontStruct_, text.c_str(), len);
+    }
+    return 0;
+}
+
+//! the width of a text that is short enough for the 16 bit width field
+int FontData::textwidthChunk(const char* text, size_t len) const
+{
     if (xftFont_) {
         XGlyphInfo info;
         XftTextExtentsUtf8(s_xconnection->display(),
                            xftFont_,
-                           const_cast<FcChar8*>(reinterpret_cast<const FcChar8*>(text.data())),
-                           len,
+                           reinterpret_cast<const FcChar8*>(text),
+                           static_cast<int>(len),
                            &info);
         return info.xOff;
     }
     if (xFontSet_) {
         XRectangle logical;
-        Xutf8TextExtents(xFontSet_, text.c_str(), static_cast<int>(len), nullptr, &logical);
+        Xutf8TextExtents(xFontSet_, text, static_cast<int>(len), nullptr, &logical);
         return logical.width;
-    }
-    if (xFontStruct_) {
-        return XTextWidth(xFontStruct_, text.c_str(), len);
     }
     return 0;
 }

@@ -212,6 +212,62 @@ def test_title_ellipsis_is_used(hlwm, x11, font):
     assert count2 == count1 * 2
 
 
+def test_long_title_is_cut(hlwm, x11):
+    def set_long_title(handle):
+        x11.set_property_textlist('_NET_WM_NAME', ['ä' * 100000], window=handle)
+    _, winid = x11.create_client(pre_map=set_long_title)
+
+    title = hlwm.attr.clients[winid].title()
+    # the title is cut at a character boundary
+    assert 0 < len(title.encode('utf-8')) <= 4096
+    assert title == 'ä' * len(title)
+
+
+def test_title_width_does_not_wrap(hlwm, x11):
+    """the width of a long title must not wrap around in the 16 bit
+    width field of the font library, otherwise the title is not
+    shortened (and not drawn at all)"""
+    font_color = (255, 0, 0)  # a color available everywhere
+    bw = 30
+    hlwm.attr.theme.color = 'black'
+    hlwm.attr.theme.title_color = RawImage.rgb2string(font_color)
+    hlwm.attr.theme.title_height = 40
+    hlwm.attr.theme.padding_top = 0
+    hlwm.attr.theme.padding_left = 0
+    hlwm.attr.theme.padding_right = 0
+    hlwm.attr.theme.border_width = bw
+    hlwm.attr.theme.title_font = 'Dejavu Sans:pixelsize=40'
+    hlwm.attr.settings.ellipsis = ''
+    handle, winid = x11.create_client()
+
+    def leftmost_font_x(img):
+        for x in range(0, img.width):
+            for y in range(0, img.height):
+                if img.pixel(x, y) == font_color:
+                    return x
+        return None
+
+    # measure the advance of the letter 'W' by right-aligning one and
+    # two letters
+    hlwm.attr.theme.title_align = 'right'
+    x1 = leftmost_font_x(screenshot_with_title(x11, handle, 'W'))
+    x2 = leftmost_font_x(screenshot_with_title(x11, handle, 'WW'))
+    advance = x1 - x2
+    assert advance > 16
+    # a title whose width is just above 2^16 pixels:
+    count = 2**16 // advance + 1
+    assert count <= 4096  # the title must not be cut by hlwm
+    hlwm.attr.theme.title_align = 'left'
+    img = screenshot_with_title(x11, handle, 'W' * count)
+    content_width = hlwm.attr.clients[winid].content_geometry().width
+    # the shortened title is drawn
+    assert img.color_count(font_color) > 0
+    # and it does not exceed the available width
+    for x in range(bw + content_width, img.width):
+        for y in range(0, img.height):
+            assert img.pixel(x, y) != font_color
+
+
 @pytest.mark.parametrize("frame_bg_transparent", ['on', 'off'])
 def test_frame_bg_transparent(hlwm, x11, frame_bg_transparent):
     hlwm.attr.settings.show_frame_decorations = 'all'

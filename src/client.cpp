@@ -31,6 +31,9 @@ using std::shared_ptr;
 using std::string;
 using std::stringstream;
 
+//! the maximum length of a window title in bytes, longer titles are cut
+static const size_t maxTitleLength = 4096;
+
 Client::Client(Window window, bool visible_already, ClientManager& cm)
     : window_(window)
     , dec(make_unique<Decoration>(this, *cm.settings, *cm.theme))
@@ -660,6 +663,16 @@ void Client::readWmHints(bool forceNotUrgent) {
 
 void Client::update_title() {
     string newName = ewmh.getWindowTitle(window_);
+    // titles are set by the client and can be arbitrarily long, but
+    // drawing very long titles is slow and eventually fails. So cut
+    // them, at a character boundary.
+    if (newName.size() > maxTitleLength) {
+        size_t len = maxTitleLength;
+        while (len > 0 && utf8_is_continuation_byte(newName[len])) {
+            len--;
+        }
+        newName.resize(len);
+    }
     bool changed = title_() != newName;
     title_ = newName;
     if (changed && get_current_client() == this) {
