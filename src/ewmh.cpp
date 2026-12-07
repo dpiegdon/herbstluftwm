@@ -488,6 +488,11 @@ void Ewmh::handleClientMessage(XClientMessageEvent* me) {
                 break;
             }
             int direction = me->data.l[2];
+            if (direction != _NET_WM_MOVERESIZE_CANCEL
+                && (root_->monitors->byTag(client->tag()) == nullptr || client->minimized_())) {
+                // invisible clients can not be dragged
+                break;
+            }
             if (direction == _NET_WM_MOVERESIZE_MOVE
                 || direction == _NET_WM_MOVERESIZE_MOVE_KEYBOARD) {
                 root_->mouse->mouse_initiate_move(client, {});

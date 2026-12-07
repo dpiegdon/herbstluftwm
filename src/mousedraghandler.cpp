@@ -258,11 +258,11 @@ MouseResizeFrame::MouseResizeFrame(MonitorManager *monitors, shared_ptr<FrameLea
     , dragFrameY_(splitY)
 {
     dragMonitor_ = monitors_->byFrame(frame);
-    dragMonitorIndex_ = dragMonitor_->index();
-    dragTag_ = dragMonitor_->tag;
     if (!dragMonitor_) {
         throw DragNotPossible("Frame not on any monitor");
     }
+    dragMonitorIndex_ = dragMonitor_->index();
+    dragTag_ = dragMonitor_->tag;
     buttonDragStart_ = get_cursor_position();
     auto dfX = dragFrameX_.lock();
     if (dfX != nullptr) {
@@ -317,6 +317,12 @@ MouseDragHandler::Constructor MouseResizeFrame::construct(shared_ptr<FrameLeaf> 
         }
         return {};
     };
+    if (!frame) {
+        // e.g. if the client is minimized
+        return [](MonitorManager*, TagManager*, Client*) -> shared_ptr<MouseDragHandler> {
+            throw DragNotPossible("Client is not in any frame");
+        };
+    }
     shared_ptr<FrameSplit> horizontalSplit = {};
     shared_ptr<FrameSplit> verticalSplit = {};
     if (resize.left) {

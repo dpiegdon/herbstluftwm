@@ -553,3 +553,20 @@ def test_cancel_drag(hlwm, x11):
     x11.sync_with_hlwm()
 
     assert not is_dragging()
+
+
+@pytest.mark.parametrize('invisible_by', ['other_tag', 'minimized'])
+def test_initiate_resize_of_invisible_tiled_client(hlwm, x11, invisible_by):
+    hlwm.call('split horizontal')
+    winHandle, winid = x11.create_client()
+    if invisible_by == 'other_tag':
+        hlwm.call('add otherTag')
+        hlwm.call('move otherTag')
+    else:
+        hlwm.attr.clients[winid].minimized = True
+
+    for action_nr in [NetWmMoveResize.SIZE_TOP, NetWmMoveResize.SIZE_RIGHT]:
+        x11.ewmh._setProperty('_NET_WM_MOVERESIZE', [0, 0, action_nr, 1, 2], winHandle)
+        x11.sync_with_hlwm()
+
+        assert 'dragged' not in hlwm.list_children('clients')
