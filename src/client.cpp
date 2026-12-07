@@ -406,11 +406,19 @@ bool Client::applysizehints(int* w, int* h, bool force) {
 // from dwm.c
 void Client::updatesizehints() {
     long msize;
-    XSizeHints size;
+    XSizeHints size = {};
 
     if (!XGetWMNormalHints(X_.display(), this->window_, &size, &msize)) {
         /* size is uninitialized, ensure that size.flags aren't used */
         size.flags = PSize;
+    }
+    // sanitize the values provided by the client: no X window can
+    // be larger than 65535 pixels, and negative values make no sense
+    for (int* value : { &size.min_width, &size.min_height,
+                        &size.max_width, &size.max_height,
+                        &size.width_inc, &size.height_inc,
+                        &size.base_width, &size.base_height }) {
+        *value = std::max(0, std::min(*value, 0xFFFF));
     }
     if(size.flags & PBaseSize) {
         this->basew_ = size.base_width;
@@ -444,7 +452,9 @@ void Client::updatesizehints() {
     } else {
         this->minw_ = this->minh_ = 0;
     }
-    if(size.flags & PAspect) {
+    if(size.flags & PAspect
+       && size.min_aspect.x > 0 && size.min_aspect.y > 0
+       && size.max_aspect.x > 0 && size.max_aspect.y > 0) {
         this->mina_ = (float)size.min_aspect.y / size.min_aspect.x;
         this->maxa_ = (float)size.max_aspect.x / size.max_aspect.y;
     } else {
