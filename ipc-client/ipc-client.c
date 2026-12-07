@@ -62,16 +62,16 @@ HCConnection* hc_connect_to_display(Display* display) {
     con->hook_window = get_hook_window(con->display);
     // check whether the server supports the error channel
     if (con->hook_window) {
-        long* value;
+        long* value = NULL;
         Atom type;
         int format;
-        unsigned long items, bytes;
+        unsigned long items = 0, bytes;
         int status = XGetWindowProperty(con->display, con->hook_window,
                                         XInternAtom(con->display, HERBST_IPC_HAS_ERROR, False),
                                         0, 1, False, XA_CARDINAL, &type, &format, &items,
                                         &bytes, (unsigned char**)&value);
-        con->server_has_error_channel = items > 0;
-        if (status == Success) {
+        con->server_has_error_channel = status == Success && items > 0;
+        if (status == Success && value) {
             XFree(value);
         }
     }
@@ -189,15 +189,19 @@ bool hc_send_command(HCConnection* con, int argc, char* argv[],
             error_received = true;
         }
         else if (!status_received && pe->atom == con->atom_status) {
-            long* value;
+            long* value = NULL;
             Atom type;
             int format;
-            unsigned long items, bytes;
-            if (Success != XGetWindowProperty(con->display, con->client_window,
+            unsigned long items = 0, bytes;
+            int status = XGetWindowProperty(con->display, con->client_window,
                     XInternAtom(con->display, HERBST_IPC_STATUS_ATOM, False), 0, 1, False,
-                    XA_ATOM, &type, &format, &items, &bytes, (unsigned char**)&value)
-                || format != 32) {
-                    // if could not get window property
+                    XA_ATOM, &type, &format, &items, &bytes, (unsigned char**)&value);
+            if (status != Success || type != XA_ATOM || format != 32
+                || items < 1 || !value) {
+                // if could not get window property
+                if (status == Success && value) {
+                    XFree(value);
+                }
                 fprintf(stderr, "could not get window property \"%s\"\n",
                                 HERBST_IPC_STATUS_ATOM);
                 free(output);
