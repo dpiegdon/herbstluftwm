@@ -292,6 +292,18 @@ def test_condition_regexp_match(hlwm):
     assert hlwm.get_attr('clients', winid, 'tag') == 'tag2'
 
 
+def test_condition_regexp_long_title(hlwm, x11):
+    # a long title must not crash the regex matching (stack overflow)
+    hlwm.call('add tag2')
+    hlwm.call('rule title~foo.* tag=tag2')
+
+    def set_long_title(handle):
+        x11.set_property_textlist('_NET_WM_NAME', ['foo' + 'a' * 100000], window=handle)
+    _, winid = x11.create_client(pre_map=set_long_title)
+
+    assert hlwm.get_attr('clients', winid, 'tag') == 'tag2'
+
+
 def test_condition_maxage(hlwm):
     hlwm.call('add tag2')
 

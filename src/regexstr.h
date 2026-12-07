@@ -29,6 +29,13 @@ public:
     bool operator==(const RegexStr& other) const;
     bool operator!=(const RegexStr& o) const { return ! operator==(o); }
     bool matches(const std::string& str) const;
+    /** std::regex_match() recurses per character of the subject string
+     * for many patterns (e.g. ".*"), so a long string (e.g. a window
+     * title set by a client) could overflow the stack. Therefore, only
+     * a prefix of this length of the subject string is matched.
+     */
+    static const size_t maxMatchLength = 1024;
+    static bool boundedMatch(const std::string& str, const std::regex& regex);
 private:
     std::string source_;
     std::regex regex_;

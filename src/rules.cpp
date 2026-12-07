@@ -274,7 +274,7 @@ bool Condition::matches(const string& str) const {
             return value_str == str;
             break;
         case CONDITION_VALUE_TYPE_REGEX:
-            return std::regex_match(str, value_reg_exp);
+            return RegexStr::boundedMatch(str, value_reg_exp);
             break;
         case CONDITION_VALUE_TYPE_INTEGER:
             try {

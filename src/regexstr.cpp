@@ -34,8 +34,16 @@ bool RegexStr::matches(const string& str) const
     if (source_.empty()) {
         return false;
     } else {
-        return std::regex_match(str, regex_);
+        return boundedMatch(str, regex_);
     }
+}
+
+bool RegexStr::boundedMatch(const string& str, const std::regex& regex)
+{
+    if (str.size() > maxMatchLength) {
+        return std::regex_match(str.substr(0, maxMatchLength), regex);
+    }
+    return std::regex_match(str, regex);
 }
 
 template<> RegexStr Converter<RegexStr>::parse(const string& source) {
