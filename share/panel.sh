@@ -99,7 +99,9 @@ hc pad $monitor $panel_height
 
         separator="^bg()^fg($selbg)|"
         # draw tags
+        tagidx=0
         for i in "${tags[@]}" ; do
+            tagname="${i:1}"
             case ${i:0:1} in
                 '#')
                     echo -n "^bg($selbg)^fg($selfg)"
@@ -118,13 +120,16 @@ hc pad $monitor $panel_height
                     ;;
             esac
             if [ ! -z "$dzen2_svn" ] ; then
-                # clickable tags if using SVN dzen
+                # clickable tags if using SVN dzen. The tag is addressed
+                # by its index: its name must not become part of a shell
+                # command.
                 echo -n "^ca(1,$hc_quoted focus_monitor \"$monitor\" && "
-                echo -n "$hc_quoted use \"${i:1}\") ${i:1} ^ca()"
+                echo -n "$hc_quoted use_index $tagidx) ${tagname//^/^^} ^ca()"
             else
                 # non-clickable tags if using older dzen
-                echo -n " ${i:1} "
+                echo -n " ${tagname//^/^^} "
             fi
+            tagidx=$((tagidx + 1))
         done
         echo -n "$separator"
         echo -n "^bg()^fg() ${windowtitle//^/^^}"

@@ -36,7 +36,10 @@ OPTIONS
     Do not print a newline if output does not end with a newline.
 
 *-0*, *--print0*::
-    Use the null character as delimiter between the output of hooks.
+    Use the null character as delimiter between the output of hooks. Without
+    this option, hooks are separated by newlines and their arguments by tabs,
+    and line breaks, tabs, and other control characters within the arguments
+    of a hook (e.g. in a window title) are replaced by spaces.
 
 *-l*, *--last-arg*::
     When using *-i* or *-w*, only print the last argument of the hook.

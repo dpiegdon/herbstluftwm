@@ -662,7 +662,8 @@ void Client::readWmHints(bool forceNotUrgent) {
 }
 
 void Client::update_title() {
-    string newName = ewmh.getWindowTitle(window_);
+    // the title is passed on (e.g. in hooks), so make sure it is valid UTF-8
+    string newName = utf8_sanitize(ewmh.getWindowTitle(window_));
     // titles are set by the client and can be arbitrarily long, but
     // drawing very long titles is slow and eventually fails. So cut
     // them, at a character boundary.

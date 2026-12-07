@@ -359,16 +359,18 @@ void XConnection::setPropertyString(Window w, Atom property, const vector<string
         value_c_str.push_back(s.c_str());
     }
     XTextProperty text_prop;
+    // a positive status is the number of characters that could not be
+    // converted (e.g. invalid UTF-8), and the property is still set up
     int status = Xutf8TextListToTextProperty(
                     m_display, (char**) value_c_str.data(), value_c_str.size(),
                     XUTF8StringStyle, &text_prop);
-    if (status != Success) {
+    if (status < Success) {
         // maybe no locale support.
         status = XmbTextListToTextProperty(
                     m_display, (char**) value_c_str.data(), value_c_str.size(),
                     XStdICCTextStyle, &text_prop);
     }
-    if (status != Success) {
+    if (status < Success) {
         HSDebug("Can not create text list\n");
         return;
     }

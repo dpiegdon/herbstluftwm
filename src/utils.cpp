@@ -108,6 +108,49 @@ size_t utf8_string_length(const string& str) {
    return j;
 }
 
+/**
+ * @brief Return the given string with every byte that is not part of a
+ * valid UTF-8 sequence (including overlong encodings, surrogates, and code
+ * points above U+10FFFF) replaced by U+FFFD.
+ */
+string utf8_sanitize(const string& str) {
+    auto byteAt = [&str](size_t i) {
+        return (i < str.size()) ? static_cast<unsigned char>(str[i]) : 0;
+    };
+    auto isCont = [](unsigned char c) { return (c & 0xc0) == 0x80; };
+    string result;
+    result.reserve(str.size());
+    size_t i = 0;
+    while (i < str.size()) {
+        unsigned char c = byteAt(i);
+        unsigned char c1 = byteAt(i + 1);
+        size_t len = 0; // length of a valid sequence starting at i
+        if (c < 0x80) {
+            len = 1;
+        } else if (c >= 0xc2 && c <= 0xdf) {
+            len = isCont(c1) ? 2 : 0;
+        } else if (c >= 0xe0 && c <= 0xef) {
+            bool secondOk = (c == 0xe0) ? (c1 >= 0xa0 && c1 <= 0xbf)
+                          : (c == 0xed) ? (c1 >= 0x80 && c1 <= 0x9f)
+                          : isCont(c1);
+            len = (secondOk && isCont(byteAt(i + 2))) ? 3 : 0;
+        } else if (c >= 0xf0 && c <= 0xf4) {
+            bool secondOk = (c == 0xf0) ? (c1 >= 0x90 && c1 <= 0xbf)
+                          : (c == 0xf4) ? (c1 >= 0x80 && c1 <= 0x8f)
+                          : isCont(c1);
+            len = (secondOk && isCont(byteAt(i + 2)) && isCont(byteAt(i + 3))) ? 4 : 0;
+        }
+        if (len == 0) {
+            result += "\xef\xbf\xbd"; // U+FFFD REPLACEMENT CHARACTER
+            i++;
+        } else {
+            result.append(str, i, len);
+            i += len;
+        }
+    }
+    return result;
+}
+
 string utf8_string_at(const string& str, size_t offset) {
     // utf-strlen from stackoverflow:
     // http://stackoverflow.com/questions/5117393/utf-8-strings-length-in-linux-c

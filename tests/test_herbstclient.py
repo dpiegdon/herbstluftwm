@@ -169,6 +169,55 @@ def test_zero_byte_separator(hlwm, zero_separated):
         assert h == hc_idle.read_hook()
 
 
+@pytest.mark.parametrize('zero_separated', [True, False])
+def test_idle_line_break_in_hook_argument(hlwm, zero_separated):
+    """a line break in an argument (e.g. a window title) must not look
+    like the start of another hook to a line based reader"""
+    hc_idle = HcIdle(hlwm, zero_separated)
+
+    hlwm.call(['emit_hook', 'title', 'innocent\nquit_panel\rdate\tforged'])
+    hlwm.call(['emit_hook', 'next'])
+
+    if zero_separated:
+        expected = ['title', 'innocent\nquit_panel\rdate', 'forged']
+    else:
+        expected = ['title', 'innocent quit_panel date forged']
+    assert hc_idle.read_hook() == expected
+    assert hc_idle.read_hook() == ['next']
+
+
+@pytest.mark.parametrize('zero_separated', [True, False])
+def test_idle_control_characters_in_hook_argument(hlwm, zero_separated):
+    """control characters in arguments must neither add fields nor reach
+    the reader's terminal"""
+    hc_idle = HcIdle(hlwm, zero_separated)
+    arg = 'a\tb\x1b[31mc\x7fd\x01e\u009bf\u00e4\u00a0g'
+
+    hlwm.call(['emit_hook', 'title', arg])
+
+    if zero_separated:
+        expected = ['title', 'a', 'b\x1b[31mc\x7fd\x01e\u009bf\u00e4\u00a0g']
+    else:
+        expected = ['title', 'a b [31mc d e f\u00e4\u00a0g']
+    assert hc_idle.read_hook() == expected
+
+
+def test_idle_title_with_invalid_utf8(hlwm, x11):
+    """a window title with invalid UTF-8 must still be reported in hooks"""
+    hc_idle = HcIdle(hlwm)
+    handle, winid = x11.create_client()
+    hc_idle.hooks()  # skip hooks of creating the client
+    net_wm_name = x11.display.intern_atom('_NET_WM_NAME')
+    utf8_string = x11.display.intern_atom('UTF8_STRING')
+
+    handle.change_property(net_wm_name, utf8_string, 8, b'bad\xff\xfebytes\xc3\xa4')
+    x11.sync_with_hlwm()
+
+    expected = 'bad\ufffd\ufffdbytes\u00e4'
+    assert hlwm.attr.clients[winid].title() == expected
+    assert ['window_title_changed', winid, expected] in hc_idle.hooks()
+
+
 @pytest.mark.parametrize('megabytes', [5, 20])
 def test_huge_output(hlwm, megabytes):
     """output beyond what a single X request can carry (16 MiB) or what a

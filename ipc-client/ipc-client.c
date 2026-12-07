@@ -341,8 +341,10 @@ bool hc_next_hook(HCConnection* con, int* argc, char** argv[]) {
         }
         char** list_return;
         int count;
-        if (Success != Xutf8TextPropertyToTextList(con->display, &text_prop,
-                                                   &list_return, &count)) {
+        // a positive return value is the number of characters that could
+        // not be converted; the list is still valid then
+        if (Xutf8TextPropertyToTextList(con->display, &text_prop,
+                                        &list_return, &count) < Success) {
             // ignore properties that can not be converted to text
             XFree(text_prop.value);
             continue;

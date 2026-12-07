@@ -18,6 +18,7 @@ static void print_help(char* command, FILE* file);
 static void init_hook_regex(int argc, char* argv[]);
 static void destroy_hook_regex();
 static bool trailing_newline_missing(const char* text);
+static void replace_control_characters(char* text);
 
 static int g_ensure_newline = 1; // if set, output ends with a newline
 static bool g_null_char_as_delim = false; // if true, the null character is used as delimiter
@@ -165,6 +166,18 @@ int main_hook(int argc, char* argv[]) {
             }
         }
         if (print_signal) {
+            if (!g_null_char_as_delim) {
+                // Hooks are printed one per line, with tabs between the
+                // arguments. Arguments such as window titles are chosen
+                // by arbitrary X clients, so a line break inside an
+                // argument must not start a new line (readers would take
+                // the rest for another hook), a tab must not start a new
+                // argument, and no other control characters (e.g. terminal
+                // escape sequences) are passed on.
+                for (int i = 0; i < hook_argc; i++) {
+                    replace_control_characters(hook_argv[i]);
+                }
+            }
             if (g_print_last_arg_only) {
                 // just drop hooks without content
                 if (hook_argc >= 1) {
@@ -284,6 +297,27 @@ static bool main_binary_pipe_loop(HCConnection* con) {
  * @return whether there are characters in the text
  * not enclosed by a newline character.
  */
+/* Replace C0 control characters (including tab and line breaks), DEL, and
+ * UTF-8 encoded C1 control characters (U+0080 to U+009F) in the given
+ * null-terminated string by a space each, in place.
+ */
+static void replace_control_characters(char* text) {
+    char* out = text;
+    for (const char* in = text; *in; in++) {
+        unsigned char c = (unsigned char)*in;
+        unsigned char next = (unsigned char)in[1];
+        if (c < 0x20 || c == 0x7f) {
+            *out++ = ' ';
+        } else if (c == 0xc2 && next >= 0x80 && next <= 0x9f) {
+            *out++ = ' ';
+            in++;
+        } else {
+            *out++ = (char)c;
+        }
+    }
+    *out = '\0';
+}
+
 static bool trailing_newline_missing(const char* text) {
     size_t len = strlen(text);
     if (len == 0) {
