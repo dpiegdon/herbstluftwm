@@ -735,11 +735,19 @@ void FrameTree::applyFrameTree(shared_ptr<Frame> target,
     shared_ptr<RawFrameSplit> sourceSplit = source->isSplit();
     shared_ptr<RawFrameLeaf> sourceLeaf = source->isLeaf();
     if (sourceLeaf) {
+        // a client can only be in the frame once, so ignore
+        // duplicate occurrences of a window id
+        vector<Client*> clients;
+        for (Client* client : sourceLeaf->clients) {
+            if (std::find(clients.begin(), clients.end(), client) == clients.end()) {
+                clients.push_back(client);
+            }
+        }
         // detach the clients from their current frame
         // this might even involve the above targetLeaf / targetSplit
         // so we need to do this before everything else
         set<HSTag*> sourceTags;
-        for (const auto& client : sourceLeaf->clients) {
+        for (const auto& client : clients) {
             // first un-minimize and un-float the client
             // such that we know that it is in the frame-tree
             client->floating_ = false;
@@ -758,7 +766,6 @@ void FrameTree::applyFrameTree(shared_ptr<Frame> target,
         for (HSTag* sourceTag : sourceTags) {
             sourceTag->needsRelayout_.emit();
         }
-        vector<Client*> clients = sourceLeaf->clients;
         // collect all the remaining clients in the target
         target->foreachClient(
             [&clients](Client* c) {

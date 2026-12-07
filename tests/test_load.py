@@ -206,6 +206,18 @@ def test_load_client_from_tabbed_frame_then_close(hlwm, x11):
     hlwm.attr.theme.outer_width = 3
 
 
+def test_load_duplicate_winid(hlwm, x11):
+    handle, winid = x11.create_client()
+
+    hlwm.call(['load', f'(clients vertical:0 {winid} {winid})'])
+    assert hlwm.call('dump').stdout.rstrip() == f'(clients vertical:0 {winid})'
+
+    handle.destroy()
+    x11.sync_with_hlwm()
+    assert winid not in hlwm.list_children('clients')
+    assert hlwm.call('dump').stdout.rstrip() == '(clients vertical:0)'
+
+
 @pytest.mark.parametrize("othertag,minimized", [
     # all combinations where at least one of the flags is True
     # such that it is not in the tiling layer of the first tag yet
