@@ -250,6 +250,12 @@ def test_completion_position_beyond_argument_list(hlwm):
     hlwm.call('true')
 
 
+@pytest.mark.parametrize('position', ['-1', '-2147483648', '2147483647'])
+def test_completion_position_out_of_range(hlwm, position):
+    hlwm.call_xfail(['complete', position, 'shift']) \
+        .expect_stderr('out of range')
+
+
 def test_remove_attr(hlwm):
     hlwm.open_persistent_pipe()
     attr_path = "monitors.my_test"

@@ -128,6 +128,14 @@ int completeCommand(Input input, Output output)
     if (ap.parsingFails(input, output)) {
         return ap.exitCode();
     }
+    // completion functions iterate over all positions up to the given one,
+    // so reject negative positions (which would wrap around as size_t) and
+    // positions absurdly far beyond the end of the argument list
+    size_t argCount = input.size();
+    if (position < 0 || static_cast<size_t>(position) > argCount + 1000) {
+        output.perror() << "position " << position << " is out of range" << endl;
+        return HERBST_INVALID_ARGUMENT;
+    }
     bool shellQuoting = false;
     if (input.command() == "complete_shell") {
         shellQuoting = true;
