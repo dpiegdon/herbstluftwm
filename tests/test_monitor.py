@@ -263,6 +263,45 @@ def test_move_monitor(hlwm):
     assert hlwm.call('monitor_rect \"\"').stdout == ' '.join(map(str, r))
 
 
+def test_monitor_geometry_and_pad_range(hlwm):
+    hlwm.call('add tag2')
+    hlwm.call('pad 0 32767 -32767 0 0')
+    assert hlwm.call('list_padding').stdout == '32767 -32767 0 0\n'
+    hlwm.call_xfail('pad 0 2147483647 0 0 0') \
+        .expect_stderr('is not between -32767 and 32767')
+    hlwm.call_xfail('set_attr monitors.0.pad_left -32768') \
+        .expect_stderr('is not between -32767 and 32767')
+    assert hlwm.call('list_padding').stdout == '32767 -32767 0 0\n'
+    hlwm.call('pad 0 0 0 0 0')
+
+    hlwm.call('set_monitors 32767x32767-32767-32767')
+    for geo in ['65536x65536-2147483648-2147483648', '32768x10+0+0',
+                '10x10+32768+0', '4294967295x10+0+0']:
+        hlwm.call_xfail(['set_monitors', geo]).expect_stderr('not between|too big')
+        hlwm.call_xfail(['move_monitor', '0', geo]).expect_stderr('not between|too big')
+        hlwm.call_xfail(['add_monitor', geo]).expect_stderr('not between|too big')
+        hlwm.call_xfail(['set_attr', 'monitors.0.geometry', geo]) \
+            .expect_stderr('not between|too big')
+    assert hlwm.attr.monitors[0].geometry() == Rectangle(-32767, -32767, 32767, 32767)
+
+
+def test_relative_monitor_index_extreme(hlwm):
+    hlwm.call('add tag2')
+    hlwm.call('add tag3')
+    hlwm.call('add_monitor 800x600+800+0')
+    hlwm.call('add_monitor 800x600+1600+0')
+    hlwm.call('focus_monitor 2')
+    # 2147483647 = 1 (mod 3) and -2147483648 = 1 (mod 3)
+    hlwm.call('focus_monitor +2147483647')
+    assert hlwm.attr.monitors.focus.index() == 0
+    hlwm.call('focus_monitor -2147483648')
+    assert hlwm.attr.monitors.focus.index() == 1
+    hlwm.call_xfail('focus_monitor +2147483648') \
+        .expect_stderr('No such monitor')
+    hlwm.call_xfail('focus_monitor 2147483648') \
+        .expect_stderr('No such monitor')
+
+
 def test_move_monitor_completion(hlwm):
     assert str(hlwm.attr.monitors.focus.geometry) in hlwm.complete('move_monitor 0')
     # pads:

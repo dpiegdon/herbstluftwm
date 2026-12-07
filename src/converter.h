@@ -1,5 +1,6 @@
 #pragma once
 
+#include <limits>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -74,10 +75,16 @@ inline int Converter<int>::parse(const std::string &payload, const int& previous
     // rfind() returns the right-most occurrence of "+=",
     // but we start with (the leftmost) index 0, so checking
     // the return value rfind for 0 is equivalent to "startswith"
-    if (payload.rfind("+=", 0) == 0) {
-        return previous + parse(payload.substr(2));
-    } else if (payload.rfind("-=", 0) == 0) {
-        return previous - parse(payload.substr(2));
+    if (payload.rfind("+=", 0) == 0 || payload.rfind("-=", 0) == 0) {
+        // compute in long long to avoid a signed overflow
+        long long delta = parse(payload.substr(2));
+        long long result = (payload[0] == '+')
+                           ? (previous + delta) : (previous - delta);
+        if (result < std::numeric_limits<int>::min()
+            || result > std::numeric_limits<int>::max()) {
+            throw std::out_of_range("result does not fit into an integer");
+        }
+        return static_cast<int>(result);
     } else {
         return parse(payload);
     }
@@ -89,7 +96,7 @@ unsigned long Converter<unsigned long>::parse(const std::string &source);
 template<>
 inline unsigned long Converter<unsigned long>::parse(const std::string &payload, const unsigned long& previous) {
     if (payload.rfind("+=", 0) == 0 || payload.rfind("-=", 0) == 0) {
-        int delta = Converter<int>::parse(payload.substr(2));
+        long long delta = Converter<int>::parse(payload.substr(2));
         if (payload[0] == '-') {
             delta *= -1;
         }

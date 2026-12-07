@@ -41,13 +41,18 @@ time_t get_monotonic_timestamp() {
     return ts.tv_sec;
 }
 
+string checkCoordinateRange(int value) {
+    if (value < -COORDINATE_LIMIT || value > COORDINATE_LIMIT) {
+        return std::to_string(value)
+               + " is not between -" + std::to_string(COORDINATE_LIMIT)
+               + " and " + std::to_string(COORDINATE_LIMIT);
+    }
+    return {};
+}
+
 int MOD(int x, int n) {
     // for the tests of this, see tests of cycle_monitor in test_monitor.py
-    if (n > 0) {
-        while (x < 0) {
-            x += n;
-        }
-    }
+    // (x % n) is in (-n, n), so this does not overflow and needs no loop
     return (((x % n) + n) % n);
 }
 

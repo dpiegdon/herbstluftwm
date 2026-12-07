@@ -99,7 +99,9 @@ bool Rule::addCondition(const Condition::Matchers::const_iterator& it, char op, 
         case '=': {
             if (name == "maxage") {
                 cond.value_type = CONDITION_VALUE_TYPE_INTEGER;
-                if (1 != sscanf(value, "%d", &cond.value_integer)) {
+                try {
+                    cond.value_integer = Converter<int>::parse(value);
+                } catch (const std::exception&) {
                     output.perror() << "Cannot parse integer from \"" << value << "\"\n";
                     return false;
                 }

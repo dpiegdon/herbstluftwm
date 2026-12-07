@@ -133,6 +133,13 @@ def test_add_rule_maxage_condition_integer(hlwm, command):
     call.expect_stderr('rule: Cannot parse integer from "foo"')
 
 
+def test_add_rule_maxage_condition_out_of_range(hlwm):
+    hlwm.call_xfail('rule maxage=99999999999') \
+        .expect_stderr('rule: Cannot parse integer from "99999999999"')
+    hlwm.call_xfail('rule maxage=5x') \
+        .expect_stderr('rule: Cannot parse integer from "5x"')
+
+
 @pytest.mark.parametrize('method', ['-F', '--all'])
 def test_remove_all_rules(hlwm, method):
     hlwm.call('rule class=Foo tag=bar')

@@ -63,6 +63,7 @@ Monitor::Monitor(Settings* settings_, MonitorManager* monman_, Rectangle rect_, 
     lock_tag.setWritable();
     for (auto i : {&pad_up, &pad_left, &pad_right, &pad_down}) {
         i->changed().connect(this, &Monitor::applyLayout);
+        i->setValidator(checkCoordinateRange);
     }
     rect.changedByUser().connect(this, &Monitor::applyLayout);
 
@@ -304,7 +305,13 @@ int Monitor::move_cmd(Input input, Output output) {
     if (input.empty()) {
         return HERBST_NEED_MORE_ARGS;
     }
-    auto new_rect = Rectangle::fromStr(input.front());
+    Rectangle new_rect;
+    try {
+        new_rect = Rectangle::fromStr(input.front());
+    } catch (const std::out_of_range& e) {
+        output.perror() << e.what() << endl;
+        return HERBST_INVALID_ARGUMENT;
+    }
     if (new_rect.width < WINDOW_MIN_WIDTH || new_rect.height < WINDOW_MIN_HEIGHT) {
         output.perror() << "Rectangle is too small\n";
         return HERBST_INVALID_ARGUMENT;

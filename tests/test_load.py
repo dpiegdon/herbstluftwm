@@ -183,6 +183,13 @@ def test_load_nested_too_deeply(hlwm):
         .expect_stderr('Layout nested too deeply')
 
 
+@pytest.mark.parametrize('value', ['429497.5', '-429497.5', '214749', '214748.4'])
+def test_fraction_out_of_int_range(hlwm, value):
+    layout = f'(split horizontal:{value}:0 (clients max:0) (clients max:0))'
+    hlwm.call_xfail(['load', layout]) \
+        .expect_stderr('out of range')
+
+
 def test_load_floating_client(hlwm):
     winid, _ = hlwm.create_client()
     hlwm.call(f'set_attr clients.{winid}.floating true')

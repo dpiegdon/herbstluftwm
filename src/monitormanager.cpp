@@ -121,7 +121,14 @@ int MonitorManager::string_to_monitor_index(string str) {
     } else if (str[0] == '-' || str[0] == '+') {
         if (isdigit(str[1])) {
             // relative monitor index
-            int idx = cur_monitor + atoi(str.c_str());
+            int delta;
+            try {
+                delta = Converter<int>::parse(str);
+            } catch (...) {
+                return -1;
+            }
+            // reduce delta first such that the sum does not overflow
+            int idx = cur_monitor + delta % static_cast<int>(size());
             return MOD(idx, size());
         } else if (str[0] == '-') {
             try {
@@ -135,7 +142,12 @@ int MonitorManager::string_to_monitor_index(string str) {
         }
     } else if (isdigit(str[0])) {
         // absolute monitor index
-        int idx = atoi(str.c_str());
+        int idx;
+        try {
+            idx = Converter<int>::parse(str);
+        } catch (...) {
+            return -1;
+        }
         if (idx < 0 || idx >= (int)size()) {
             return -1;
         }
@@ -630,7 +642,13 @@ int MonitorManager::setMonitorsCommand(Input input, Output output) {
     RectangleVec templates;
     string rectangleString;
     while (input >> rectangleString) {
-        Rectangle rect = Rectangle::fromStr(rectangleString);
+        Rectangle rect;
+        try {
+            rect = Rectangle::fromStr(rectangleString);
+        } catch (const std::out_of_range& e) {
+            output.perror() << e.what() << endl;
+            return HERBST_INVALID_ARGUMENT;
+        }
         if (rect.width == 0 || rect.height == 0)
         {
             output.perror()
@@ -841,7 +859,16 @@ void MonitorManager::padCommand(CallOrComplete invoc)
               .optional(padAttributes[1].second, {"0"})
               .optional(padAttributes[2].second, {"0"})
               .optional(padAttributes[3].second, {"0"})
-              .command(invoc, [&](Output) {
+              .command(invoc, [&](Output output) -> int {
+        for (const auto& pad : padAttributes) {
+            if (pad.second.defined_) {
+                string error = checkCoordinateRange(pad.second.value_);
+                if (!error.empty()) {
+                    output.perror() << error << endl;
+                    return HERBST_INVALID_ARGUMENT;
+                }
+            }
+        }
         for (const auto& pad : padAttributes) {
             // update those pad attributes that were given
             // in the command line arguments

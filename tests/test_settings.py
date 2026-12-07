@@ -119,6 +119,21 @@ def test_default_frame_layout_completion(hlwm):
     assert 'grid' in hlwm.complete(['set', 'default_frame_layout'])
 
 
+@pytest.mark.parametrize('name', [
+    'frame_gap', 'frame_padding', 'window_gap', 'snap_distance', 'snap_gap',
+    'mouse_recenter_gap', 'frame_transparent_width', 'frame_border_width',
+    'frame_border_inner_width', 'pseudotile_center_threshold',
+])
+def test_geometry_settings_range(hlwm, name):
+    for value in ['32767', '-32767', '0']:
+        hlwm.call(['set', name, value])
+        assert hlwm.get_attr(f'settings.{name}') == value
+    for value in ['32768', '-32768', '2147483647', '-2147483648']:
+        hlwm.call_xfail(['set', name, value]) \
+            .expect_stderr('is not between -32767 and 32767')
+    assert hlwm.get_attr(f'settings.{name}') == '0'
+
+
 def test_set_invalid_setting(hlwm):
     hlwm.call_xfail('set foobar baz') \
         .expect_stderr('Setting "foobar" not found\n')

@@ -192,6 +192,19 @@ def test_use_index_invalid_arg(hlwm):
             .expect_stderr(f'Invalid index "{arg}"', regex=False)
 
 
+def test_use_index_extreme_delta(hlwm):
+    hlwm.call('add tag2')
+    hlwm.call('add tag3')
+    hlwm.call('use_index 2')
+    # 2147483647 = 1 (mod 3) and -2147483648 = 1 (mod 3)
+    hlwm.call('use_index +2147483647')
+    assert hlwm.attr.tags.focus.index() == 0
+    hlwm.call('use_index -2147483648')
+    assert hlwm.attr.tags.focus.index() == 1
+    hlwm.call('use_index -2147483648 --skip-visible')
+    assert hlwm.attr.tags.focus.index() == 2
+
+
 @pytest.mark.parametrize("use_or_move_index", ['use_index', 'move_index'])
 @pytest.mark.parametrize("delta", ['+1', '-1'])
 @pytest.mark.parametrize("skip_visible", [True, False])

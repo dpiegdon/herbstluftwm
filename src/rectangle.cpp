@@ -3,6 +3,7 @@
 #include <X11/Xutil.h>
 #include <limits>
 #include <queue>
+#include <stdexcept>
 
 #include "ipc-protocol.h"
 #include "utils.h"
@@ -17,12 +18,24 @@ Rectangle Rectangle::fromStr(const string &source) {
     unsigned int w, h;
     int flags = XParseGeometry(source.c_str(), &x, &y, &w, &h);
 
-    return {
+    Rectangle rect = {
         (XValue & flags) ? x : 0,
         (YValue & flags) ? y : 0,
         (WidthValue & flags) ? (int)w : 0,
         (HeightValue & flags) ? (int)h : 0
     };
+    // reject values that the layout code can not compute with
+    for (int v : {rect.x, rect.y, rect.width, rect.height}) {
+        string error = checkCoordinateRange(v);
+        if (!error.empty()) {
+            throw std::out_of_range(error);
+        }
+    }
+    if (rect.width < 0 || rect.height < 0) {
+        // the unsigned size was too big for int
+        throw std::out_of_range("size too big");
+    }
+    return rect;
 }
 
 Rectangle Rectangle::fromCorners(Point2D tl_, Point2D br_)
@@ -221,7 +234,12 @@ int disjoin_rects_command(Input input, Output output) {
 
     RectangleVec rects;
     for (auto &i : input) {
-        rects.push_back(Rectangle::fromStr(i));
+        try {
+            rects.push_back(Rectangle::fromStr(i));
+        } catch (const std::out_of_range& e) {
+            output.perror() << e.what() << endl;
+            return HERBST_INVALID_ARGUMENT;
+        }
     }
 
     for (auto &r : disjoin_rects(rects)) {

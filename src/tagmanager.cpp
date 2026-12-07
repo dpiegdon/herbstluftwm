@@ -284,7 +284,8 @@ HSTag* TagManager::byIndexStr(const string& index_str, bool skip_visible_tags) {
     Monitor* monitor = get_current_monitor();
     if (is_relative) {
         int current = index_of(monitor->tag);
-        int delta = index;
+        // reduce delta first such that the sums do not overflow
+        int delta = index % static_cast<int>(size());
         index = delta + current;
         // ensure index is valid
         index = MOD(index, size());

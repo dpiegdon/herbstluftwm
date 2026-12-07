@@ -298,11 +298,14 @@ TilingResult FrameSplit::computeLayout(Rectangle rect) {
     auto first = rect;
     auto second = rect;
     if (align_ == SplitAlign::vertical) {
-        first.height = (rect.height * fraction_.value_) / fraction_.unit_;
+        // (rect.height may exceed COORDINATE_LIMIT due to negative gaps)
+        first.height = static_cast<int>(
+            (static_cast<long long>(rect.height) * fraction_.value_) / fraction_.unit_);
         second.y += first.height;
         second.height -= first.height;
     } else { // (align == SplitAlign::horizontal)
-        first.width = (rect.width * fraction_.value_) / fraction_.unit_;
+        first.width = static_cast<int>(
+            (static_cast<long long>(rect.width) * fraction_.value_) / fraction_.unit_);
         second.x += first.width;
         second.width -= first.width;
     }

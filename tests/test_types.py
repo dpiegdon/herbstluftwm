@@ -139,6 +139,24 @@ def test_uint_negative(hlwm):
     assert hlwm.attr.my_val() == 10
 
 
+def test_int_relative_overflow(hlwm):
+    hlwm.call(['new_attr', 'int', 'my_val', '2147483647'])
+    hlwm.call_xfail('set_attr my_val +=1') \
+        .expect_stderr('out of range')
+    hlwm.attr.my_val = '-2147483647'
+    hlwm.call_xfail('set_attr my_val -=2') \
+        .expect_stderr('out of range')
+    assert hlwm.attr.my_val() == -2147483647
+
+
+def test_uint_relative_int_min(hlwm):
+    hlwm.call(['new_attr', 'uint', 'my_val', '5'])
+    hlwm.attr.my_val = '-=-2147483648'
+    assert hlwm.attr.my_val() == 2147483653
+    hlwm.attr.my_val = '+=-2147483648'
+    assert hlwm.attr.my_val() == 5
+
+
 def test_attr_type_for_many_types(hlwm):
     types = hlwm.complete(['mktemp'])
     assert len(types) >= 5

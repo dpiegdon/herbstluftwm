@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <exception>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -11,6 +12,16 @@ using std::stringstream;
 using std::vector;
 
 const int FixPrecDec::unit_ = 10000;
+
+static FixPrecDec checkedRaw(long long value)
+{
+    // also exclude INT_MIN such that the value can be negated safely
+    if (value < -std::numeric_limits<int>::max()
+        || value > std::numeric_limits<int>::max()) {
+        throw std::out_of_range("Decimal is out of range");
+    }
+    return FixPrecDec::raw(static_cast<int>(value));
+}
 
 template<>
 FixPrecDec Converter<FixPrecDec>::parse(const string& source)
@@ -28,10 +39,12 @@ FixPrecDec Converter<FixPrecDec>::parse(const string& source)
     // check the signum from the string, because the signum may get lost if
     // parts[0] is "-0"
     int signum = (parts[0][0] == '-') ? -1 : 1;
-    int value = Converter<int>::parse(parts[0]) * FixPrecDec::unit_;
+    // compute in long long to detect values that do not fit into an int
+    long long value = Converter<int>::parse(parts[0]);
+    value *= FixPrecDec::unit_;
     if (parts.size() == 1) {
         // no decimal separator, so nothing more to parse
-        return FixPrecDec::raw(value);
+        return checkedRaw(value);
     }
     int remaining_unit = FixPrecDec::unit_;
     for (char ch : parts[1]) {
@@ -46,7 +59,7 @@ FixPrecDec Converter<FixPrecDec>::parse(const string& source)
             break;
         }
     }
-    return FixPrecDec::raw(value);
+    return checkedRaw(value);
 }
 
 template<>

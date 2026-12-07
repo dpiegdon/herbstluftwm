@@ -20,6 +20,15 @@
 
 int MOD(int x, int n);
 
+/** The bound for the absolute value of coordinates, sizes, gaps, and pads
+ * given by the user. It is the range of X11 coordinates, and it is small
+ * enough that the layout code can add and subtract several such values
+ * without overflowing int.
+ */
+#define COORDINATE_LIMIT 32767
+//! return an error message if the value exceeds COORDINATE_LIMIT
+std::string checkCoordinateRange(int value);
+
 #define container_of(ptr, type, member) \
     ((type *)( (char *)(ptr)- offsetof(type,member) ))
 

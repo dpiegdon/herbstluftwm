@@ -171,6 +171,13 @@ Settings::Settings()
         this->always_show_frame = newValue == ShowFrameDecorations::all;
     });
 
+    // these are added to and subtracted from geometries
+    for (auto i : {&frame_gap, &frame_padding, &window_gap,
+                   &snap_distance, &snap_gap, &mouse_recenter_gap,
+                   &frame_transparent_width, &frame_border_width,
+                   &frame_border_inner_width, &pseudotile_center_threshold}) {
+        i->setValidator(checkCoordinateRange);
+    }
     tree_style.setValidator([] (string new_value) {
         if (utf8_string_length(new_value) < 8) {
             return string("tree_style needs 8 characters");
