@@ -1,4 +1,6 @@
 import itertools
+import os
+import signal
 import subprocess
 import re
 import pytest
@@ -572,6 +574,35 @@ def test_binary_pipe_closes_on_eof(hlwm):
 
         # then, it exits automatically
         bin_pipe.expect_eof()
+
+
+def test_binary_pipe_closes_on_read_error(hlwm, tmp_path):
+    # reading from a directory fails (EISDIR), which must be
+    # treated like the end of the input
+    dir_fd = os.open(str(tmp_path), os.O_RDONLY)
+    try:
+        proc = subprocess.run([HC_PATH, '--binary-pipe'],
+                              stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE,
+                              stdin=dir_fd,
+                              timeout=10)
+    finally:
+        os.close(dir_fd)
+    assert proc.stdout == b''
+    assert proc.stderr == b''
+
+
+@pytest.mark.parametrize('signal_name', ['SIGTERM', 'SIGINT', 'SIGQUIT'])
+def test_idle_interrupted_by_signal(hlwm, signal_name):
+    proc = subprocess.Popen([HC_PATH, '--hook-ready-text=ready', '--idle'],
+                            stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE)
+    assert proc.stdout.readline() == b'ready\n'
+    signum = getattr(signal, signal_name)
+    proc.send_signal(signum)
+    _, stderr = proc.communicate(timeout=PROCESS_SHUTDOWN_TIME)
+    assert proc.returncode == 1
+    assert stderr.decode() == f'interrupted by signal {int(signum)}\n'
 
 
 @pytest.mark.parametrize('send_command', [True, False])

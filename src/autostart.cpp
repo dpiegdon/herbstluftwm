@@ -55,6 +55,10 @@ void Autostart::reloadCmd()
         path += "/" HERBSTLUFT_AUTOSTART;
     }
     pid_t pid = fork();
+    if (pid == -1) {
+        perror("herbstluftwm: Cannot fork for the autostart");
+        return;
+    }
     if (0 == pid) {
         // in the child
         setsid();
@@ -66,7 +70,8 @@ void Autostart::reloadCmd()
 
         fprintf(stderr, "herbstluftwm: execvp \"%s\"", global_autostart);
         perror(" failed");
-        exit(EXIT_FAILURE);
+        // do not run the exit handlers and destructors of the parent
+        _exit(EXIT_FAILURE);
     } else {
         // in the parent process
         pid_ = static_cast<unsigned long>(pid);

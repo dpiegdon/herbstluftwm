@@ -33,10 +33,18 @@ static int g_hook_count = 1; // count of hooks to wait for, 0 means: forever
 static char* g_hook_bootup_message = 0; // print this message after having connected to the hlwm window
 
 static void quit_herbstclient(int signal) {
-    // TODO: better solution to quit x connection more softly?
-    fprintf(stderr, "interrupted by signal %d\n", signal);
-    destroy_hook_regex();
-    exit(EXIT_FAILURE);
+    // only use async-signal-safe functions here
+    char msg[] = "interrupted by signal ...\n";
+    // replace the dots by the signal number (signals have at most 2 digits)
+    size_t pos = sizeof(msg) - 5;
+    if (signal >= 10) {
+        msg[pos++] = (char)('0' + (signal / 10) % 10);
+    }
+    msg[pos++] = (char)('0' + signal % 10);
+    msg[pos++] = '\n';
+    ssize_t ignored = write(STDERR_FILENO, msg, pos);
+    (void) ignored;
+    _exit(EXIT_FAILURE);
 }
 
 void init_hook_regex(int argc, char* argv[]) {
@@ -222,6 +230,10 @@ static bool main_binary_pipe_loop(HCConnection* con) {
     FILE* stdout_bin = freopen(NULL, "wb", stdout);
     while (running) {
         ArgList* command_args = arglist_new();
+        if (!command_args) {
+            fprintf(stderr, "Error: Out of memory.\n");
+            return false;
+        }
         bool command_complete = false;
         while (!command_complete && running) {
             FD_ZERO(&in_fds);
@@ -249,7 +261,10 @@ static bool main_binary_pipe_loop(HCConnection* con) {
                     if (arg) {
                         // // debuging output, maybe it is useful later:
                         // fprintf(stderr, "arg (%s)\n", arg);
-                        arglist_push_with_ownership(command_args, arg);
+                        if (!arglist_push_with_ownership(command_args, arg)) {
+                            fprintf(stderr, "Error: Out of memory.\n");
+                            running = false;
+                        }
                     } else {
                         running = false;
                     }

@@ -3,6 +3,7 @@
 
 #include <X11/X.h>
 #include <X11/Xlib.h>
+#include <stdbool.h>
 #include <stdio.h>
 
 // return a window property or NULL on error
@@ -12,7 +13,8 @@ void argv_free(int argc, char** argv);
 
 /**
  * @brief read until a null byte in a stream, and return the allocated string.
- * if no terminating null byte could be read, then this returns a null pointer.
+ * if no terminating null byte could be read (end of file, read error, or out
+ * of memory), then this returns a null pointer.
  * the stream needs to be opened in binary mode.
  * @param the stream to read from
  * @return the string before the null byte; the caller has to free it.
@@ -26,14 +28,16 @@ struct ArgList_ {
     size_t alloc_length;
 };
 typedef struct ArgList_ ArgList;
+//! create an empty ArgList, or return NULL if out of memory
 ArgList* arglist_new();
 /**
  * @brief push a token to the argument list, and also pass
  * the token's ownership to the ArgList.
  * @param argv
  * @param token
+ * @return false if out of memory, then the token is freed
  */
-void arglist_push_with_ownership(ArgList* argv, char* token);
+bool arglist_push_with_ownership(ArgList* argv, char* token);
 void arglist_free(ArgList* argv);
 
 #endif

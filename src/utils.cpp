@@ -386,7 +386,8 @@ string spawnProcess(const vector<string>& command, pid_t* retChildPid)
             std::cerr << "Failure when writing to pipe to parent process" << endl;
         }
         close(readAndWriteFd[1]);
-        exit(0);
+        // do not run the exit handlers and destructors of the parent
+        _exit(0);
     } else {
         // in the parent process (hlwm):
         // first close the writing end of the pipe such that

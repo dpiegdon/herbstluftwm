@@ -3,6 +3,7 @@
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -120,14 +121,23 @@ void argv_free(int argc, char** argv) {
 //     return true;
 // }
 
+// read one byte, return false on end of file or on an error
 static bool read_char_from_fd(int fd, char* ch) {
-    ssize_t count = read(fd, ch, sizeof(*ch));
-    return count != 0;
+    while (true) {
+        ssize_t count = read(fd, ch, sizeof(*ch));
+        if (count == -1 && errno == EINTR) {
+            continue;
+        }
+        return count == sizeof(*ch);
+    }
 }
 
 char* read_until_null_byte(int fd) {
     size_t alloclen = 10;
     char* buf = malloc(sizeof(char) * alloclen);
+    if (!buf) {
+        return NULL;
+    }
     size_t next_pos = 0; // where to write the next byte to
     while (true) {
         char ch;
@@ -140,7 +150,12 @@ char* read_until_null_byte(int fd) {
         // make sure that buf[next_pos] is in range
         if (next_pos >= alloclen) {
             alloclen += 10;
-            buf = realloc(buf, alloclen);
+            char* new_buf = realloc(buf, alloclen);
+            if (!new_buf) {
+                free(buf);
+                return NULL;
+            }
+            buf = new_buf;
         }
         buf[next_pos] = ch;
         next_pos++;
@@ -153,23 +168,39 @@ char* read_until_null_byte(int fd) {
     return buf;
 }
 
+// returns NULL if out of memory
 ArgList* arglist_new() {
     ArgList* argv = malloc(sizeof(ArgList));
+    if (!argv) {
+        return NULL;
+    }
     argv->alloc_length = 20;
     argv->data = malloc(sizeof(char*) * argv->alloc_length);
+    if (!argv->data) {
+        free(argv);
+        return NULL;
+    }
     argv->null_index = 0;
     argv->data[0] = NULL;
     return argv;
 }
 
-void arglist_push_with_ownership(ArgList* argv, char* token) {
+// returns false if out of memory; then, the token is freed
+bool arglist_push_with_ownership(ArgList* argv, char* token) {
     if (argv->null_index + 1 >= argv->alloc_length) {
-        argv->alloc_length += 10;
-        argv->data = realloc(argv->data, sizeof(char*) * argv->alloc_length);
+        size_t new_length = argv->alloc_length + 10;
+        char** new_data = realloc(argv->data, sizeof(char*) * new_length);
+        if (!new_data) {
+            free(token);
+            return false;
+        }
+        argv->data = new_data;
+        argv->alloc_length = new_length;
     }
     argv->data[argv->null_index] = token;
     argv->null_index++;
     argv->data[argv->null_index] = NULL;
+    return true;
 }
 
 void arglist_free(ArgList* argv) {
