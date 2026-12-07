@@ -159,7 +159,9 @@ void XMainLoop::scanExistingClients() {
         else if (wa.map_state == IsViewable
             || isInOriginalClients(win)) {
             Client* c = clientmanager->manage_client(win, true, false, findTagForWindow(win));
-            if (root_->monitors->byTag(c->tag())) {
+            // c is null if the window is not managed (e.g. if it looks
+            // like a window of herbstluftwm)
+            if (c && root_->monitors->byTag(c->tag())) {
                 XMapWindow(X_.display(), win);
             }
         }

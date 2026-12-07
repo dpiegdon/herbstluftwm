@@ -98,6 +98,24 @@ def test_herbstluftwm_quit(hlwm_spawner, xvfb):
     hlwm_proc.proc.wait(PROCESS_SHUTDOWN_TIME)
 
 
+@pytest.mark.parametrize('wm_class', ['_HERBST_FRAME', '_HERBST_DECORATION'])
+def test_startup_with_window_of_hlwm_class(hlwm_spawner, x11, wm_class):
+    """a window that is mapped before hlwm starts and that looks like a
+    window of hlwm is not managed and does not crash hlwm"""
+    win = x11.root.create_window(10, 10, 100, 100, 0, X.CopyFromParent)
+    win.set_wm_class(wm_class, wm_class)
+    win.map()
+    x11.display.sync()
+
+    hlwm_proc = hlwm_spawner()
+    hlwm = conftest.HlwmBridge(x11.display.get_display_name(), hlwm_proc)
+
+    assert hlwm.call('echo ping').stdout == 'ping\n'
+    assert hlwm.call('list_clients').stdout == ''
+
+    hlwm_proc.shutdown()
+
+
 def test_herbstluftwm_replace(hlwm_spawner, xvfb):
     hlwm_proc_old = hlwm_spawner(display=xvfb.display)
     hlwm_old = conftest.HlwmBridge(xvfb.display, hlwm_proc_old)
