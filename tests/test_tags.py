@@ -166,6 +166,18 @@ def test_merge_tag_invalid_arg(hlwm):
         .expect_stderr('no such tag: nonexisting')
 
 
+def test_merge_tag_into_itself(hlwm):
+    hlwm.call('add othertag')
+    winid, _ = hlwm.create_client()
+    hlwm.call('move othertag')
+
+    hlwm.call_xfail('merge_tag othertag othertag') \
+        .expect_stderr('Cannot merge a tag into itself')
+
+    assert hlwm.get_attr('tags.count') == '2'
+    assert hlwm.get_attr(f'clients.{winid}.tag') == 'othertag'
+
+
 @pytest.mark.parametrize("tag_count, old_idx, new_idx", [
     (count, old, new)
     for count in range(0, 6)

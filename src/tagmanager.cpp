@@ -164,6 +164,10 @@ void TagManager::mergeTagCommand(CallOrComplete invoc) {
             .optional(targetTag)
             .command(invoc,
                      [&] (Output output) {
+        if (tagToRemove == targetTag) {
+            output.perror() << "Cannot merge a tag into itself\n";
+            return HERBST_INVALID_ARGUMENT;
+        }
         if (!mergeTag(tagToRemove, targetTag)) {
             output.perror() << "Cannot merge the currently viewed tag\n";
             return HERBST_TAG_IN_USE;
@@ -174,7 +178,7 @@ void TagManager::mergeTagCommand(CallOrComplete invoc) {
 
 bool TagManager::mergeTag(HSTag* tagToRemove, HSTag* targetTag)
 {
-    if (monitors_->byTag(tagToRemove)) {
+    if (tagToRemove == targetTag || monitors_->byTag(tagToRemove)) {
         return false;
     }
     // Prevent dangling tag_previous pointers
