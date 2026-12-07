@@ -368,6 +368,18 @@ def test_ewmh_make_client_urgent_no_focus_stealing(hlwm, hc_idle, x11):
     assert 'default' == hlwm.get_attr('tags.focus.name')
 
 
+@pytest.mark.parametrize('action', [3, 1000000, 0xFFFFFFFF])
+def test_ewmh_wm_state_invalid_action(hlwm, x11, action):
+    winHandle, winid = x11.create_client()
+    fullscreen = x11.display.intern_atom('_NET_WM_STATE_FULLSCREEN')
+
+    x11.ewmh._setProperty('_NET_WM_STATE', [action, fullscreen, 0, 1], winHandle)
+    x11.sync_with_hlwm()
+
+    # the invalid request is ignored
+    assert hlwm.get_attr(f'clients.{winid}.fullscreen') == 'false'
+
+
 @pytest.mark.parametrize('minimized', [True, False])
 def test_minimization_announced(hlwm, x11, minimized):
     winHandle, winid = x11.create_client()

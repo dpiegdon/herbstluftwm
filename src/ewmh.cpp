@@ -472,8 +472,9 @@ void Ewmh::handleClientMessage(XClientMessageEvent* me) {
                     { _NET_WM_STATE_TOGGLE  , !client_atoms[i].enabled },
                 }).a;
                 int action = me->data.l[0];
-                if (action >= static_cast<int>(new_value.size())) {
+                if (action < 0 || action >= static_cast<int>(new_value.size())) {
                     HSDebug("_NET_WM_STATE: invalid action %d\n", action);
+                    continue;
                 }
                 /* change the value */
                 client_atoms[i].callback(client, new_value[action]);
