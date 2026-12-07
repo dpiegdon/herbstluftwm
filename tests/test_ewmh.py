@@ -570,3 +570,18 @@ def test_initiate_resize_of_invisible_tiled_client(hlwm, x11, invisible_by):
         x11.sync_with_hlwm()
 
         assert 'dragged' not in hlwm.list_children('clients')
+
+
+def test_client_message_with_invalid_atom(hlwm, x11):
+    # hlwm runs with --verbose in the tests, so it logs the message type
+    invalid_atom = 0x7ffffff0
+    event = Xlib.protocol.event.ClientMessage(
+        window=x11.root,
+        client_type=invalid_atom,
+        data=(32, [0, 0, 0, 0, 0]))
+    x11.root.send_event(event, event_mask=(X.SubstructureRedirectMask
+                                           | X.SubstructureNotifyMask))
+    x11.display.sync()
+
+    # hlwm is still running
+    hlwm.call('true')

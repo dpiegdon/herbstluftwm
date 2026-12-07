@@ -133,7 +133,9 @@ int XConnection::xerror(Display *dpy, XErrorEvent *ee) {
     || (ee->request_code == X_ConfigureWindow && ee->error_code == BadMatch)
     || (ee->request_code == X_GrabButton && ee->error_code == BadAccess)
     || (ee->request_code == X_GrabKey && ee->error_code == BadAccess)
-    || (ee->request_code == X_CopyArea && ee->error_code == BadDrawable)) {
+    || (ee->request_code == X_CopyArea && ee->error_code == BadDrawable)
+    // atoms in client messages are chosen by the clients:
+    || (ee->request_code == X_GetAtomName && ee->error_code == BadAtom)) {
         return 0;
     }
     char errorCodeString[100] = "unknown";
@@ -246,6 +248,10 @@ Atom XConnection::atom(const char* atom_name) {
 
 string XConnection::atomName(Atom atomIdentifier) {
     char* name = XGetAtomName(m_display, atomIdentifier);
+    if (!name) {
+        // the atom does not exist (BadAtom)
+        return "(invalid atom " + std::to_string(atomIdentifier) + ")";
+    }
     string res = name;
     XFree(name);
     return res;
