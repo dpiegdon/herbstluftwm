@@ -4,7 +4,10 @@
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/cursorfont.h>
+#include <fcntl.h>
 #include <sys/wait.h>
+#include <algorithm>
+#include <cerrno>
 #include <iostream>
 #include <memory>
 
@@ -59,6 +62,15 @@ XMainLoop::XMainLoop(XConnection& X, Root* root)
     , aboutToQuit_(false)
     , handlerTable_()
 {
+    if (pipe(wakeUpPipe_) == 0) {
+        for (int fd : wakeUpPipe_) {
+            fcntl(fd, F_SETFD, FD_CLOEXEC);
+            fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+        }
+    } else {
+        perror("herbstluftwm: pipe");
+        wakeUpPipe_[0] = wakeUpPipe_[1] = -1;
+    }
     handlerTable_[ ButtonPress       ] = EH(&XMainLoop::buttonpress);
     handlerTable_[ ButtonRelease     ] = EH(&XMainLoop::buttonrelease);
     handlerTable_[ ClientMessage     ] = EH(&XMainLoop::clientmessage);
@@ -195,15 +207,29 @@ void XMainLoop::run() {
         // set the the `select` sets:
         FD_ZERO(&in_fds);
         FD_SET(x11_fd, &in_fds);
-        // wait for an event or a signal
-        select(x11_fd + 1, &in_fds, nullptr, nullptr, nullptr);
+        int max_fd = x11_fd;
+        if (wakeUpPipe_[0] >= 0) {
+            FD_SET(wakeUpPipe_[0], &in_fds);
+            max_fd = std::max(max_fd, wakeUpPipe_[0]);
+        }
+        // wait for an event or a signal. A signal that arrives after the
+        // check of aboutToQuit_ but before select() has written to
+        // the wake up pipe, so select() returns nevertheless.
+        select(max_fd + 1, &in_fds, nullptr, nullptr, nullptr);
+        if (wakeUpPipe_[0] >= 0 && FD_ISSET(wakeUpPipe_[0], &in_fds)) {
+            char buf[64];
+            while (read(wakeUpPipe_[0], buf, sizeof(buf)) > 0) {
+                // drain the pipe
+            }
+        }
         // if `select` was interrupted by a signal, then it was maybe SIGCHLD
         collectZombies();
         if (aboutToQuit_) {
             break;
         }
         XSync(X_.display(), False);
-        while (XQLength(X_.display())) {
+        // do not process a possibly long backlog of events when quitting
+        while (XQLength(X_.display()) && !aboutToQuit_) {
             XNextEvent(X_.display(), &event);
             if (event.type < LASTEvent) {
                 EventHandler handler = handlerTable_[event.type];
@@ -234,8 +260,31 @@ void XMainLoop::collectZombies()
     }
 }
 
+XMainLoop::~XMainLoop()
+{
+    for (int fd : wakeUpPipe_) {
+        if (fd >= 0) {
+            close(fd);
+        }
+    }
+}
+
 void XMainLoop::quit() {
     aboutToQuit_ = true;
+    wakeUp();
+}
+
+void XMainLoop::wakeUp() {
+    if (wakeUpPipe_[1] < 0) {
+        return;
+    }
+    // this is called from signal handlers, so preserve errno
+    int savedErrno = errno;
+    char c = 0;
+    // if the pipe is full, then select() returns anyway
+    ssize_t ignored = write(wakeUpPipe_[1], &c, 1);
+    (void) ignored;
+    errno = savedErrno;
 }
 
 void XMainLoop::dropEnterNotifyEvents(bool force)

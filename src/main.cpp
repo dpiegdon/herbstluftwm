@@ -403,9 +403,15 @@ int main(int argc, char* argv[]) {
     if (g.trueTransparency) {
         X->tryInitTransparency();
     }
-    // ignore sigchld, but set it anyway such that we don't
-    // receive anything on stopped children (SA_NOCLDSTOP)
-    sigaction_signal(SIGCHLD, [](int) {});
+    // handle sigchld such that the main loop wakes up and collects the
+    // child, and such that we don't receive anything on stopped
+    // children (SA_NOCLDSTOP)
+    sigaction_signal(SIGCHLD, [](int) {
+        // let the main loop collect the child
+        if (g_main_loop) {
+            g_main_loop->wakeUp();
+        }
+    });
     sigaction_signal(SIGINT,  handle_signal);
     sigaction_signal(SIGQUIT, handle_signal);
     sigaction_signal(SIGTERM, handle_signal);
@@ -447,6 +453,10 @@ int main(int argc, char* argv[]) {
 
     // main loop
     mainloop.run();
+    // signal handlers must not access the main loop anymore, which
+    // is destroyed at the end of main() (signals still arrive, e.g.
+    // SIGCHLD)
+    g_main_loop = nullptr;
 
     // Shut everything down. Root::get() still works.
     root->shutdown();

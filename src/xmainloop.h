@@ -3,6 +3,7 @@
 #include <X11/X.h>
 #include <X11/Xlib.h>
 #include <X11/extensions/Xfixes.h>
+#include <csignal>
 #include <unistd.h> // for pid_t
 
 #include "ipc-server.h"
@@ -16,10 +17,13 @@ class XConnection;
 class XMainLoop {
 public:
     XMainLoop(XConnection& X, Root* root);
+    ~XMainLoop();
     void scanExistingClients();
     void run();
-    //! quit the main loop as soon as possible
+    //! quit the main loop as soon as possible (async-signal-safe)
     void quit();
+    //! interrupt the wait for events in run() (async-signal-safe)
+    void wakeUp();
     using EventHandler = void (XMainLoop::*)(XEvent*);
     //! a child process exited with the given status
     Signal_<std::pair<pid_t, int>> childExited;
@@ -29,7 +33,10 @@ private:
     // members
     XConnection& X_;
     Root* root_;
-    bool aboutToQuit_;
+    volatile sig_atomic_t aboutToQuit_;
+    //! a pipe written by wakeUp() such that a signal that arrives right
+    //! before select() still interrupts it
+    int wakeUpPipe_[2] = { -1, -1 };
     EventHandler handlerTable_[LASTEvent];
     int xfixesEventBase_ = LASTEvent;
     int xfixesErrorBase_ = 0;

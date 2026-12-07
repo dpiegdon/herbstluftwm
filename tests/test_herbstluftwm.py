@@ -1,6 +1,7 @@
 import re
 import pytest
 import subprocess
+import time
 from conftest import BINDIR, PROCESS_SHUTDOWN_TIME, HlwmBridge
 import conftest
 from Xlib import X, Xatom
@@ -113,6 +114,29 @@ def test_startup_with_window_of_hlwm_class(hlwm_spawner, x11, wm_class):
     assert hlwm.call('echo ping').stdout == 'ping\n'
     assert hlwm.call('list_clients').stdout == ''
 
+    hlwm_proc.shutdown()
+
+
+def test_sigterm_with_event_backlog(hlwm_spawner, x11):
+    """hlwm quits on SIGTERM without processing all pending events"""
+    hlwm_proc = hlwm_spawner()
+    hlwm = conftest.HlwmBridge(x11.display.get_display_name(), hlwm_proc)
+    win = x11.root.create_window(10, 10, 100, 100, 0, X.CopyFromParent)
+    win.set_wm_class('backlog', 'backlog')
+    win.map()
+    x11.display.sync()
+    hlwm.call('true')  # now, hlwm manages the window
+    assert hlwm.call('list_clients').stdout != ''
+
+    # every title change costs hlwm several round trips to the X server
+    for i in range(50000):
+        win.change_property(Xatom.WM_NAME, Xatom.STRING, 8, b'title %d' % i)
+    x11.display.flush()
+    start = time.time()
+    hlwm_proc.proc.terminate()
+    hlwm_proc.proc.wait(PROCESS_SHUTDOWN_TIME)
+    # (processing all events would take several seconds)
+    assert time.time() - start < 1
     hlwm_proc.shutdown()
 
 
