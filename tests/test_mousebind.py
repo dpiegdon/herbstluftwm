@@ -182,6 +182,22 @@ def test_drag_minimized_client(hlwm):
         .expect_stderr('cannot drag invisible client')
 
 
+def test_drag_resize_tiled_client_zero_size_split(hlwm, mouse):
+    hlwm.attr.settings.frame_gap = 0
+    winid, _ = hlwm.create_client()
+    layout = '(split horizontal:0.5:1 (clients max:0) (clients max:0 {}))'
+    hlwm.call(['load', layout.format(winid)])
+    # pad the monitor such that the split has zero width
+    hlwm.call(['pad', '', '0', str(hlwm.attr.monitors.focus.geometry().width), '0', '0'])
+    assert hlwm.attr.tags.focus.tiling.root.content_geometry().width == 0
+    mouse.move_into(winid, x=2, y=30, wait=False)
+
+    hlwm.call_xfail(['drag', winid, 'resize']) \
+        .expect_stderr('No neighbour frame')
+    # moving the mouse does not cause a division by zero
+    mouse.move_relative(20, 15)
+
+
 @pytest.mark.parametrize('align', ['horizontal', 'vertical'])
 def test_drag_resize_tiled_client(hlwm, mouse, align):
     winid, _ = hlwm.create_client()

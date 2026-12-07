@@ -265,11 +265,21 @@ MouseResizeFrame::MouseResizeFrame(MonitorManager *monitors, shared_ptr<FrameLea
     dragTag_ = dragMonitor_->tag;
     buttonDragStart_ = get_cursor_position();
     auto dfX = dragFrameX_.lock();
+    if (dfX != nullptr && dfX->lastRect().width <= 0) {
+        // a split without any width can not be resized by the mouse
+        dragFrameX_.reset();
+        dfX = {};
+    }
     if (dfX != nullptr) {
         dragDistanceUnitX_ = dfX->lastRect().width;
         dragStartFractionX_ = dfX->getFraction();
     }
     auto dfY = dragFrameY_.lock();
+    if (dfY != nullptr && dfY->lastRect().height <= 0) {
+        // a split without any height can not be resized by the mouse
+        dragFrameY_.reset();
+        dfY = {};
+    }
     if (dfY != nullptr) {
         dragDistanceUnitY_ = dfY->lastRect().height;
         dragStartFractionY_ = dfY->getFraction();
