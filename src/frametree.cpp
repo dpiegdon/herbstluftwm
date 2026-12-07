@@ -4,6 +4,7 @@
 #include <cassert>
 #include <limits>
 #include <regex>
+#include <set>
 
 #include "argparse.h"
 #include "client.h"
@@ -23,6 +24,7 @@
 using std::endl;
 using std::function;
 using std::make_shared;
+using std::set;
 using std::shared_ptr;
 using std::string;
 using std::vector;
@@ -736,17 +738,25 @@ void FrameTree::applyFrameTree(shared_ptr<Frame> target,
         // detach the clients from their current frame
         // this might even involve the above targetLeaf / targetSplit
         // so we need to do this before everything else
+        set<HSTag*> sourceTags;
         for (const auto& client : sourceLeaf->clients) {
             // first un-minimize and un-float the client
             // such that we know that it is in the frame-tree
             client->floating_ = false;
             client->minimized_ = false;
-            client->tag()->frame->root_->removeClient(client);
+            // this also removes the client from the tab bars
+            // of the other clients on its tag
+            client->tag()->removeClient(client);
             if (client->tag() != tag_) {
+                sourceTags.insert(client->tag());
                 client->tag()->stack->removeSlice(client->slice);
                 client->setTag(tag_);
                 client->tag()->stack->insertSlice(client->slice);
             }
+        }
+        // the clients have left these tags
+        for (HSTag* sourceTag : sourceTags) {
+            sourceTag->needsRelayout_.emit();
         }
         vector<Client*> clients = sourceLeaf->clients;
         // collect all the remaining clients in the target

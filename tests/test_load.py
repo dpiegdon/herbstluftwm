@@ -186,6 +186,26 @@ def test_load_floating_client(hlwm):
     assert hlwm.get_attr(f'clients.{winid}.floating') == 'false'
 
 
+def test_load_client_from_tabbed_frame_then_close(hlwm, x11):
+    hlwm.attr.settings.tabbed_max = True
+    hlwm.call('add othertag')
+    hlwm.call('set_layout max')
+    handle1, win1 = x11.create_client()
+    handle2, win2 = x11.create_client()
+
+    # move the second client to the other tag via 'load'
+    hlwm.call(['load', 'othertag', f'(clients max:0 {win2})'])
+    assert hlwm.call('dump').stdout.rstrip() == f'(clients max:0 {win1})'
+    assert hlwm.get_attr(f'clients.{win2}.tag') == 'othertag'
+
+    handle2.destroy()
+    x11.sync_with_hlwm()
+    assert win2 not in hlwm.list_children('clients')
+
+    # restyle the first client, which must not access the closed client
+    hlwm.attr.theme.outer_width = 3
+
+
 @pytest.mark.parametrize("othertag,minimized", [
     # all combinations where at least one of the flags is True
     # such that it is not in the tiling layer of the first tag yet
