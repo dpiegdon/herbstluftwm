@@ -720,6 +720,6 @@ void DecorationParameters::updateTabUrgencyFlags()
 
 void DecorationParameters::removeClient(Client* client)
 {
-    std::remove(tabs_.begin(), tabs_.end(), client);
+    tabs_.erase(std::remove(tabs_.begin(), tabs_.end(), client), tabs_.end());
     updateTabUrgencyFlags();
 }

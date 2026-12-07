@@ -441,6 +441,24 @@ def test_decoration_click_into_window_does_not_change_tab(hlwm, mouse):
     assert hlwm.attr.clients.focus.winid() == wins[0]
 
 
+def test_tabs_forget_closed_client_on_hidden_tag(hlwm, x11):
+    hlwm.attr.settings.tabbed_max = True
+    hlwm.call('add othertag')
+    hlwm.call('set_layout max')
+    handle1, win1 = x11.create_client()
+    handle2, win2 = x11.create_client()
+    hlwm.call('use othertag')
+
+    # close the second client while the tag is not visible
+    handle2.destroy()
+    x11.sync_with_hlwm()
+    assert win2 not in hlwm.list_children('clients')
+
+    # this redraws the first client, which must not access the closed client
+    x11.set_window_title(handle1, 'new title')
+    assert hlwm.attr.clients[win1].title() == 'new title'
+
+
 def test_textalign_completion(hlwm):
     """Test the TextAlign converter"""
     assert hlwm.complete(['attr', 'theme.title_align']) \
