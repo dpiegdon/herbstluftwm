@@ -23,6 +23,11 @@ def test_attr_cmd(hlwm):
     hlwm.call_xfail('attr tags.co')
 
 
+@pytest.mark.parametrize('path', ['.', '..', '...'])
+def test_attr_only_separators(hlwm, path):
+    assert hlwm.call(['attr', path]).stdout == hlwm.call('attr').stdout
+
+
 @pytest.mark.parametrize('object_path', ['', 'clients', 'theme', 'monitors'])
 def test_object_completion(hlwm, object_path):
     assert hlwm.list_children(object_path) \

@@ -132,7 +132,7 @@ int MetaCommands::attr_cmd(Input in, Output output) {
     Object* o = &root;
     auto p = Path::split(path);
     if (!p.empty()) {
-        while (p.back().empty()) {
+        while (!p.empty() && p.back().empty()) {
             p.pop_back();
         }
         o = o->child(p);
