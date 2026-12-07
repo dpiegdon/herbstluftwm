@@ -131,13 +131,16 @@ public:
     vector<DummyTree::Ptr> children_ = {};
     weak_ptr<DummyTree> parent_ = {};
     size_t indexInParent_ = 0;
-    static DummyTree::Ptr parse(SourceStream& source) {
+    static DummyTree::Ptr parse(SourceStream& source, size_t depth = 0) {
+        if (depth > 1000) {
+            source.raise("tree nested too deeply");
+        }
         source.consumeOrException("(");
         DummyTree::Ptr tree = make_shared<DummyTree>();
         source.skipWhitespace();
         while (!source.isEOF() && !source.startswith(")")) {
             if (source.startswith("(")) {
-                auto child = parse(source);
+                auto child = parse(source, depth + 1);
                 child->parent_ = tree;
                 child->indexInParent_ = tree->children_.size();
                 tree->children_.push_back(child);

@@ -17,21 +17,31 @@ using std::string;
  * shellOutput  Wether the output is shell encoded, see class description
  */
 Completion::Completion(ArgList args, size_t index, const string& prepend, bool shellOutput, Output output)
+    : Completion(args, 0, index, prepend, shellOutput, output)
+{
+}
+
+/** Construct a completion context for the arguments starting at 'offset'.
+ * The argument list itself is shared and not copied, because nested
+ * commands create one context per nesting level.
+ */
+Completion::Completion(ArgList args, size_t offset, size_t index, const string& prepend, bool shellOutput, Output output)
     : args_(args)
+    , offset_(std::min(offset, args_.size()))
     , index_(index)
     , prepend_(prepend)
     , output_(output)
     , shellOutput_(shellOutput)
 {
-    if (index_ < args_.size()) {
-        needle_ = args_.toVector()[index_];
+    if (index_ < args_.size() - offset_) {
+        needle_ = *(args_.begin() + offset_ + index_);
     } else {
         needle_ = "";
     }
 }
 
 Completion::Completion(const Completion& other)
-    : Completion(other.args_, other.index_, other.prepend_, other.shellOutput_, other.output_)
+    : Completion(other.args_, other.offset_, other.index_, other.prepend_, other.shellOutput_, other.output_)
 {
 }
 
@@ -99,10 +109,10 @@ const string& Completion::needle() const
  * operator[](index) is the same as needle();
  */
 string Completion::operator[](size_t index) const {
-    if (index >= args_.size()) {
+    if (index >= args_.size() - offset_) {
         return "";
     }
-    return *(args_.begin() + index);
+    return *(args_.begin() + offset_ + index);
 }
 
 /** create a new Completion context with the first 'offset' args dropped.
@@ -113,9 +123,10 @@ Completion Completion::shifted(size_t offset) const {
     if (offset > index_) {
         throw std::logic_error("Can shift at most index_ many elements!");
     }
-    offset = std::min(offset, args_.size());
+    offset = std::min(offset, args_.size() - offset_);
     return Completion(
-        ArgList(args_.begin() + offset, args_.end()),
+        args_,
+        offset_ + offset,
         index_ - offset,
         prepend_,
         shellOutput_,
@@ -144,6 +155,7 @@ void Completion::withPrefix(const string& prependPrefix, function<void (Completi
 {
     Completion withPrefix(
         args_,
+        offset_,
         index_,
         prepend_ + prependPrefix,
         shellOutput_,

@@ -256,6 +256,22 @@ def test_completion_position_out_of_range(hlwm, position):
         .expect_stderr('out of range')
 
 
+@pytest.mark.parametrize('nesting', [['!'], ['foreach', 'X', 'tags.']])
+def test_completion_nested_too_deeply(hlwm, nesting):
+    # nested commands are completed up to the nesting limit of commands
+    assert 'echo ' in hlwm.complete(nesting * 999, partial=True)
+    result = hlwm.unchecked_call(['complete', str(len(nesting) * 1000)] + nesting * 1000)
+    assert result.returncode != 0
+    hlwm.call('true')
+
+
+def test_completion_nested_far_too_deeply(hlwm):
+    # this crashed hlwm with a stack overflow
+    result = hlwm.unchecked_call(['complete', '20000'] + ['!'] * 20000)
+    assert result.returncode != 0
+    hlwm.call('true')
+
+
 def test_remove_attr(hlwm):
     hlwm.open_persistent_pipe()
     attr_path = "monitors.my_test"

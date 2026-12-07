@@ -172,6 +172,17 @@ def test_fraction_precision_outside_range(hlwm):
             .expect_stderr('but actually is ' + v)
 
 
+def test_load_nested_too_deeply(hlwm):
+    def layout(depth):
+        return '(split horizontal:0.5:0 ' * depth + '(clients max:0)' \
+            + ' (clients max:0))' * depth
+    hlwm.call(['load', layout(255)])
+    hlwm.call_xfail(['load', layout(256)]) \
+        .expect_stderr('Layout nested too deeply')
+    hlwm.call_xfail(['load', '(split horizontal:0.5:0 ' * 5000]) \
+        .expect_stderr('Layout nested too deeply')
+
+
 def test_load_floating_client(hlwm):
     winid, _ = hlwm.create_client()
     hlwm.call(f'set_attr clients.{winid}.floating true')

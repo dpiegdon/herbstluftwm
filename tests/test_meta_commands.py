@@ -175,6 +175,20 @@ def test_sprintf_invalid_format(hlwm):
     assert call.returncode != 0
 
 
+def test_sprintf_format_nested_too_deeply(hlwm):
+    hlwm.call_xfail(['sprintf', 'X', '%{' * 100, 'echo', 'X']) \
+        .expect_stderr('unmatched {')
+    hlwm.call_xfail(['sprintf', 'X', '%{' * 20000, 'echo', 'X']) \
+        .expect_stderr('format string nested too deeply')
+
+
+def test_commands_nested_too_deeply(hlwm):
+    nesting = ['substitute', 'X', 'tags.count']
+    assert hlwm.call(nesting * 999 + ['echo', 'ok']).stdout == 'ok\n'
+    hlwm.call_xfail(nesting * 1000 + ['echo', 'ok']) \
+        .expect_stderr('Commands nested too deeply')
+
+
 def test_sprintf_completion_1_placeholder(hlwm):
     assert hlwm.complete('sprintf T %s', partial=True) \
         == sorted(hlwm.complete('get_attr', partial=True))

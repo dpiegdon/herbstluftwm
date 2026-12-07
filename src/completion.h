@@ -94,12 +94,14 @@ private:
      */
     void operator=(const Completion& other);
     Completion(const Completion& other);
+    Completion(ArgList args, size_t offset, size_t index, const std::string& prepend, bool shellOutput, Output output);
     void mergeResultsFrom(Completion& source);
 
     Completion shifted(size_t offset) const;
     std::string escape(const std::string& str);
 
     ArgList args_;
+    size_t offset_; //! the number of leading entries of args_ to ignore
     size_t index_;
     std::string needle_;
     std::string prepend_; //! a string that is prepended to all completion results

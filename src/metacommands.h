@@ -108,7 +108,7 @@ private:
     };
     typedef std::vector<FormatStringBlob> FormatString;
     FormatString parseFormatString(const std::string& format);
-    FormatString parseFormatString(const std::string& format, size_t& idx);
+    FormatString parseFormatString(const std::string& format, size_t& idx, size_t depth = 0);
     std::string evaluateFormatString(const FormatString& format,
                                      std::function<std::string()> nextToken,
                                      Output output);

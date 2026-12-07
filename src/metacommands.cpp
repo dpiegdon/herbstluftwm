@@ -380,8 +380,11 @@ int MetaCommands::foreachChild(string ident,
 }
 
 //! parse a format string or throw an exception
-MetaCommands::FormatString MetaCommands::parseFormatString(const string &format, size_t& idx)
+MetaCommands::FormatString MetaCommands::parseFormatString(const string &format, size_t& idx, size_t depth)
 {
+    if (depth > 100) {
+        throw std::invalid_argument("format string nested too deeply");
+    }
     FormatString blobs;
     size_t lastpos = idx; // the position where the last plaintext blob started
     while (idx < format.size() && format[idx] != '}') {
@@ -405,7 +408,7 @@ MetaCommands::FormatString MetaCommands::parseFormatString(const string &format,
                 } else if (format_type == 'c') {
                     blobs.push_back({false, "c", {}});
                 } else if (format_type == '{') {
-                    FormatString nested = parseFormatString(format, idx);
+                    FormatString nested = parseFormatString(format, idx, depth + 1);
                     blobs.push_back({false, "{", nested});
                     if (idx >= format.size() || format[idx] != '}') {
                         stringstream msg;

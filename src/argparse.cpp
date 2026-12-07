@@ -213,20 +213,29 @@ void ArgParse::command(CallOrComplete invocation,
         // step 1: try to parse tokens
         // we don't know the command name at this point,
         // but it does not matter, so let us pick "argparse"
-        Input input { "argparse", invocation.complete_->args_.toVector()};
-        stringstream dummyStream;
-        OutputChannels discardOutputChannels("argparse", dummyStream, dummyStream);
-        size_t tokensBeforeParsing = input.size();
-        if (!parsingFails(input, discardOutputChannels)) {
+        // (the copy of the tokens is freed before the nested completion
+        // runs, which may again end up here)
+        bool parsingSucceeded = false;
+        size_t tokensParsed = 0;
+        {
+            const Completion& outer = *(invocation.complete_);
+            Input input { "argparse", ArgList::Container(
+                    outer.args_.begin() + outer.offset_, outer.args_.end()) };
+            stringstream dummyStream;
+            OutputChannels discardOutputChannels("argparse", dummyStream, dummyStream);
+            size_t tokensBeforeParsing = input.size();
+            parsingSucceeded = !parsingFails(input, discardOutputChannels);
+            size_t tokensAfterParsing = input.size();
+            HSAssert(tokensAfterParsing <= tokensBeforeParsing);
+            tokensParsed = tokensBeforeParsing - tokensAfterParsing;
+        }
+        if (parsingSucceeded) {
             // if parsing does not fail, then let the nested
             // completion function decide if further parameters are expected,
             // so unset the flag:
             invocation.complete_->noParameterExpected_ = false;
             // step 2: create a new completion object by dropping the
             // successfully parsed tokens:
-            size_t tokensAfterParsing = input.size();
-            HSAssert(tokensAfterParsing <= tokensBeforeParsing);
-            size_t tokensParsed = tokensBeforeParsing - tokensAfterParsing;
             if (invocation.complete_->index() >= tokensParsed) {
                 // if we are asked to complete an argument that comes
                 // after the already parsed tokens.

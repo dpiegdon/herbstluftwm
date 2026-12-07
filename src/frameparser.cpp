@@ -93,7 +93,20 @@ FrameParser::Tokens FrameParser::tokenize(string buf) {
     return tokens;
 }
 
+//! the current nesting depth of buildTree()
+static size_t buildTreeDepth = 0;
+
 shared_ptr<RawFrameNode> FrameParser::buildTree() {
+    // limit the nesting depth, because buildTree() and also the
+    // functions processing the frame tree later are recursive.
+    if (buildTreeDepth >= 256) {
+        throw ParsingException(nextToken == endToken ? eofToken : *nextToken,
+                               "Layout nested too deeply");
+    }
+    struct DepthGuard {
+        DepthGuard() { buildTreeDepth++; }
+        ~DepthGuard() { buildTreeDepth--; }
+    } depthGuard;
     expectTokens({ "(" });
     nextToken++;
     expectTokens({ "split", "clients" });

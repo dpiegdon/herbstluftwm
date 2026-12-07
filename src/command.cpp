@@ -72,10 +72,25 @@ void Commands::initialize(unique_ptr<const CommandTable> commands) {
     // TODO What do we do in the 'already initialized' case?
 }
 
+//! the maximum nesting depth of (meta) commands
+static const size_t maxCommandDepth = 1000;
+
 int Commands::call(Input args, Output out) {
     if (!command_table) {
         return HERBST_COMMAND_NOT_FOUND;
     }
+    // limit the nesting of (meta) commands such that a deeply nested
+    // command can not overflow the stack
+    static size_t depth = 0;
+    if (depth >= maxCommandDepth) {
+        out.error() << "error: Commands nested too deeply (more than "
+                    << maxCommandDepth << " levels)" << endl;
+        return HERBST_INVALID_ARGUMENT;
+    }
+    struct DepthGuard {
+        DepthGuard() { depth++; }
+        ~DepthGuard() { depth--; }
+    } guard;
     return command_table->callCommand(args, out);
 }
 
@@ -95,6 +110,17 @@ shared_ptr<const CommandTable> Commands::get() {
 }
 
 void Commands::complete(Completion& completion) {
+    // the completion of nested commands recurses, so limit the
+    // nesting just as in Commands::call()
+    static size_t depth = 0;
+    if (depth >= maxCommandDepth) {
+        completion.invalidArguments();
+        return;
+    }
+    struct DepthGuard {
+        DepthGuard() { depth++; }
+        ~DepthGuard() { depth--; }
+    } guard;
     auto commandTable = Commands::get();
     if (completion == 0) {
         for (const auto& cmd : *commandTable) {

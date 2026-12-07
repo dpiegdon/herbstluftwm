@@ -95,6 +95,7 @@ def test_basic_dummy_tree(hlwm):
         assert hlwm.call(['debug_css', '--print-tree', '--tree=' + output]).stdout == output
 
     input2error = {
+        '(' * 1002 + ')' * 1002: 'tree nested too deeply',
         '(': r'Expected \) but got EOF',
         '( (a ())))': r'Expected EOF but got.*\)',
         '() ()': r'Expected EOF but got.*\(',
