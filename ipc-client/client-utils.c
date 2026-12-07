@@ -17,6 +17,50 @@ char* read_window_property(Display* dpy, Window window, Atom atom) {
     int n = 0;
     XTextProperty prop;
 
+    // A single request returns only a limited part of a long property, and
+    // XGetTextProperty() silently drops everything beyond 4 MiB. So read
+    // the plain string types in pieces.
+    Atom type = None;
+    int format = 0;
+    unsigned long items = 0, bytes_after = 0;
+    unsigned char* data = NULL;
+    size_t len = 0;
+    long offset = 0; // in units of 4 bytes
+    const long piece = 1 << 18; // 1 MiB
+    Atom utf8 = XInternAtom(dpy, "UTF8_STRING", False);
+    do {
+        if (Success != XGetWindowProperty(dpy, window, atom, offset, piece,
+                False, AnyPropertyType, &type, &format, &items,
+                &bytes_after, &data)) {
+            free(result);
+            return NULL;
+        }
+        if (format != 8 || (type != XA_STRING && type != utf8)) {
+            // not present, or needs conversion: see below
+            if (data) {
+                XFree(data);
+            }
+            free(result);
+            result = NULL;
+            break;
+        }
+        char* longer = realloc(result, len + items + 1);
+        if (!longer) {
+            XFree(data);
+            free(result);
+            return NULL;
+        }
+        result = longer;
+        memcpy(result + len, data, items);
+        len += items;
+        result[len] = '\0';
+        offset += items / 4;
+        XFree(data);
+    } while (bytes_after > 0 && items >= 4);
+    if (result) {
+        return result;
+    }
+
     if (0 == XGetTextProperty(dpy, window, &prop, atom)) {
         return NULL;
     }

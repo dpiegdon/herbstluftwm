@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <stdint.h>
 #include <unistd.h>
+#include <algorithm>
 #include <climits>
 #include <cstring>
 #include <iostream>
@@ -321,9 +322,32 @@ std::experimental::optional<string> XConnection::getWindowProperty(Window window
 void XConnection::setPropertyString(Window w, Atom property, string value) {
     // according to the XChangeProperty-specification:
     // if format = 8, then the data must be a char array.
-    XChangeProperty(m_display, w, property,
-        utf8StringAtom_, 8, PropModeReplace,
-        (unsigned char*)value.c_str(), value.size());
+    //
+    // A request must not exceed the maximum request size of the server
+    // (16 MiB with the BIG-REQUESTS extension, 256 KiB without): Xlib would
+    // not send it at all. So a longer value is written in pieces. The
+    // server is grabbed meanwhile, such that a client that reads the
+    // property after the first PropertyNotify gets the complete value.
+    long maxRequest = XExtendedMaxRequestSize(m_display);
+    if (maxRequest <= 0) {
+        maxRequest = XMaxRequestSize(m_display);
+    }
+    // the size is in units of 4 bytes; leave room for the request header
+    size_t chunkSize = static_cast<size_t>(std::max(maxRequest, 1024L)) * 4 - 1024;
+    if (value.size() <= chunkSize) {
+        XChangeProperty(m_display, w, property,
+            utf8StringAtom_, 8, PropModeReplace,
+            (unsigned char*)value.c_str(), value.size());
+        return;
+    }
+    XGrabServer(m_display);
+    for (size_t pos = 0; pos < value.size(); pos += chunkSize) {
+        size_t len = std::min(chunkSize, value.size() - pos);
+        XChangeProperty(m_display, w, property,
+            utf8StringAtom_, 8, pos == 0 ? PropModeReplace : PropModeAppend,
+            (unsigned char*)value.c_str() + pos, static_cast<int>(len));
+    }
+    XUngrabServer(m_display);
 }
 
 //! implement XSetTextProperty for an array of utf8-strings

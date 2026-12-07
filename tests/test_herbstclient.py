@@ -169,6 +169,24 @@ def test_zero_byte_separator(hlwm, zero_separated):
         assert h == hc_idle.read_hook()
 
 
+@pytest.mark.parametrize('megabytes', [5, 20])
+def test_huge_output(hlwm, megabytes):
+    """output beyond what a single X request can carry (16 MiB) or what a
+    single property read returns (4 MiB) must arrive completely"""
+    # (a single command line argument is limited to 128 KiB)
+    hlwm.call(['new_attr', 'string', 'my_big', 'A' * 100000])
+    cmd = [HC_PATH, 'chain']
+    for _ in range(megabytes * 10):
+        cmd += [',', 'get_attr', 'my_big']
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          timeout=20)
+    assert proc.returncode == 0
+    assert proc.stderr == b''
+    # herbstclient appends a newline
+    assert len(proc.stdout) == megabytes * 1000000 + 1
+    assert set(proc.stdout[:-1]) == {ord('A')}
+
+
 def test_version_without_hlwm_running():
     for cmd in [[HC_PATH, '-v'], [HC_PATH, '--version']]:
         proc = subprocess.run(cmd,
