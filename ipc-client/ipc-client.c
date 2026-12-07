@@ -29,6 +29,8 @@ struct HCConnection {
     Atom        atom_output;
     Atom        atom_error;
     Atom        atom_status;
+    //! the properties on the hook window that carry hooks
+    Atom        hook_atoms[HERBST_HOOK_PROPERTY_COUNT];
     Window      root;
 };
 
@@ -277,6 +279,11 @@ bool hc_hook_window_connect(HCConnection* con) {
             return false;
         }
     }
+    for (int i = 0; i < HERBST_HOOK_PROPERTY_COUNT; i++) {
+        char atom_name[100];
+        snprintf(atom_name, sizeof(atom_name), HERBST_HOOK_PROPERTY_FORMAT, i);
+        con->hook_atoms[i] = XInternAtom(con->display, atom_name, False);
+    }
     // connect to events on the window
     long mask = StructureNotifyMask|PropertyChangeMask;
     XSelectInput(con->display, con->hook_window, mask);
@@ -316,14 +323,29 @@ bool hc_next_hook(HCConnection* con, int* argc, char** argv[]) {
             fprintf(stderr, " but got something from %u\n", (unsigned int)pe->window);
             continue;
         }
+        bool is_hook_property = false;
+        for (int i = 0; i < HERBST_HOOK_PROPERTY_COUNT; i++) {
+            if (pe->atom == con->hook_atoms[i]) {
+                is_hook_property = true;
+            }
+        }
+        if (!is_hook_property) {
+            // other clients may set arbitrary properties on the hook window,
+            // so ignore everything that is not a hook
+            continue;
+        }
         XTextProperty text_prop;
-        XGetTextProperty(con->display, win, &text_prop, pe->atom);
+        if (!XGetTextProperty(con->display, win, &text_prop, pe->atom)) {
+            // the property is not a text property or does not exist anymore
+            continue;
+        }
         char** list_return;
         int count;
         if (Success != Xutf8TextPropertyToTextList(con->display, &text_prop,
                                                    &list_return, &count)) {
+            // ignore properties that can not be converted to text
             XFree(text_prop.value);
-            return false;
+            continue;
         }
         *argc = count;
         *argv = argv_duplicate(count, list_return); // has to be freed by caller
