@@ -351,6 +351,7 @@ void MonitorManager::removeMonitorCommand(CallOrComplete invoc)
 void MonitorManager::removeMonitor(Monitor* monitor)
 {
     auto monitorIdx = index_of(monitor);
+    bool focusChanged = (cur_monitor == monitorIdx);
 
     if (cur_monitor > index_of(monitor)) {
         // Take into account that the current monitor will have a new
@@ -368,6 +369,8 @@ void MonitorManager::removeMonitor(Monitor* monitor)
 
     if (cur_monitor >= static_cast<int>(g_monitors->size())) {
         cur_monitor--;
+    }
+    if (focusChanged) {
         // if selection has changed, then relayout focused monitor
         get_current_monitor()->applyLayout();
         monitor_update_focus_objects();

@@ -201,6 +201,26 @@ def test_remove_monitor(hlwm):
     assert hlwm.get_attr('monitors.focus.name') == 'monitor2'
 
 
+@pytest.mark.parametrize('client_on_other_monitor', [True, False])
+def test_remove_focused_monitor_updates_client_focus(hlwm, client_on_other_monitor):
+    hlwm.call('add tag2')
+    hlwm.call('add_monitor 800x600+40+40 tag2 monitor2')
+    if client_on_other_monitor:
+        hlwm.call('rule once tag=tag2')
+        other_client, _ = hlwm.create_client()
+    winid, _ = hlwm.create_client()
+    assert hlwm.get_attr('clients.focus.winid') == winid
+
+    hlwm.call('remove_monitor 0')
+
+    assert hlwm.get_attr('monitors.focus.name') == 'monitor2'
+    assert hlwm.get_attr('tags.focus.name') == 'tag2'
+    if client_on_other_monitor:
+        assert hlwm.get_attr('clients.focus.winid') == other_client
+    else:
+        assert 'focus' not in hlwm.list_children('clients')
+
+
 def test_remove_monitor_invalid_args(hlwm):
     hlwm.call_xfail('remove_monitor') \
         .expect_stderr('Expected one argument, but got only 0')
